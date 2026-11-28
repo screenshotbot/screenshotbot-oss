@@ -1077,29 +1077,27 @@ only run on a REPL."
          if (typep obj 'unchanged-run)
            collect obj)))
 
-(deftransaction %bulk-add-to-persistent-commit-map-index (runs)
-  (mapc #'%update-commit-map runs))
+(deftransaction tx-bulk-mapc (fn objs)
+  "Call FN on each of OBJS in a single transaction. FN must be a symbol
+naming a function, since it's recorded in the transaction log: don't
+rename or change the arguments of a function that's been passed here."
+  (check-type fn symbol)
+  (mapc fn objs))
 
 (def-store-migration ("Add to persistent commit-map index" :version 40)
   (with-batches (runs (bknr.datastore:class-instances 'recorder-run)
                  :batch-size 1000)
-    (%bulk-add-to-persistent-commit-map-index runs)))
-
-(deftransaction %bulk-add-to-run-id-map (runs)
-  (mapc #'%update-run-id-map runs))
+    (tx-bulk-mapc '%update-commit-map runs)))
 
 (def-store-migration ("Add to persistent run-id map" :version 42)
   (with-batches (runs (bknr.datastore:class-instances 'recorder-run)
                  :batch-size 1000)
-    (%bulk-add-to-run-id-map runs)))
-
-(deftransaction %bulk-add-to-channel-runs (runs)
-  (mapc #'%update-channel-runs runs))
+    (tx-bulk-mapc '%update-run-id-map runs)))
 
 (def-store-migration ("Add to persistent channel-runs index" :version 45)
   (with-batches (runs (bknr.datastore:class-instances 'recorder-run)
                  :batch-size 1000)
-    (%bulk-add-to-channel-runs runs)))
+    (tx-bulk-mapc '%update-channel-runs runs)))
 
 (defun backfill-run-flags ()
   "Set FLAGS to 0 on every run where it's unbound."
@@ -1125,8 +1123,10 @@ only run on a REPL."
   (setf (externalized-slot-value company 'relative-directory) value))
 
 (deftransaction tx-bulk-delete-runs (runs)
+  "Superseded by TX-BULK-MAPC, and no longer called. It's only here to
+replay transaction logs written by older code."
   (mapc #'delete-run runs))
 
 (defun bulk-delete-runs (runs)
   (with-batches (runs runs :batch-size 100)
-    (tx-bulk-delete-runs runs)))
+    (tx-bulk-mapc 'delete-run runs)))

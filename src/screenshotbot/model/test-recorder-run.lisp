@@ -259,6 +259,21 @@
       (finishes
         (delete-run run)))))
 
+(test bulk-delete-runs-can-be-replayed-from-the-transaction-log
+  "bulk-delete-runs goes through tx-bulk-mapc, which records the name
+of the function in the transaction log."
+  (tmpdir:with-tmpdir (dir)
+    (let (run-id)
+      (with-test-store (:dir dir)
+        (let* ((company (make-instance 'company))
+               (run (make-recorder-run :company company)))
+          (bulk-delete-runs (list run))
+          (is (null (recorder-run-company run)))
+          (setf run-id (bknr.datastore:store-object-id run))))
+      (with-test-store (:dir dir)
+        (is (null (recorder-run-company
+                   (bknr.datastore:store-object-with-id run-id))))))))
+
 (test runs-for-company-happy-path
   (with-fixture state ()
     (is (fset:equal? (fset:empty-set)
