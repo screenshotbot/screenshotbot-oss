@@ -390,7 +390,11 @@ restored.")
       :initarg :override-commit-hash
       :accessor %override-commit-hash
       :documentation "Override the pull request commit hash that will be
-    used to update the Pull Request (either GitHub or Bitbucket)")
+    used to update the Pull Request (either GitHub or Bitbucket)
+
+New runs store a plain string. Older runs, snapshots and transaction
+logs may still hold a CONSTANT-STRING, so read it through
+OVERRIDE-COMMIT-HASH, which accepts both.")
      (%compare-threshold
       :initform nil
       :initarg :compare-threshold
@@ -678,7 +682,7 @@ unlike a bknr index, so it doesn't need to be rebuilt on snapshot load."
                       :commit-hash (constant-string commit-hash)
                       :branch-hash (constant-string branch-hash)
                       :merge-base (constant-string merge-base)
-                      :override-commit-hash (constant-string override-commit-hash)
+                      :override-commit-hash override-commit-hash
                       :screenshot-map (screenshot-map:make-screenshot-map channel screenshots)
                       (remove-from-plist args :screenshots :directory))))
       (setf (recorder-run-directory run) directory)

@@ -19,6 +19,8 @@
                 #:tx-populate-run-id
                 #:recorder-run-id
                 #:find-run-by-run-id
+                #:%override-commit-hash
+                #:override-commit-hash
                 #:recorder-run-uname
                 #:delete-old-unchanged-runs
                 #:%run-build-url
@@ -161,6 +163,24 @@
            (run (make-recorder-run
                  :company company
                  :override-commit-hash "bleh")))
+      (is (equal "bleh" (recorder-run-commit run))))))
+
+(test override-commit-hash-is-stored-as-a-plain-string
+  (with-fixture state ()
+    (let ((run (make-recorder-run
+                :company company
+                :override-commit-hash "bleh")))
+      (is (typep (%override-commit-hash run) 'string))
+      (is (equal "bleh" (override-commit-hash run))))))
+
+(test override-commit-hash-can-still-be-a-constant-string
+  "Runs created before override-commit-hash went back to being a plain
+string still hold a constant-string."
+  (with-fixture state ()
+    (let ((run (make-recorder-run
+                :company company)))
+      (setf (%override-commit-hash run) (constant-string "bleh"))
+      (is (equal "bleh" (override-commit-hash run)))
       (is (equal "bleh" (recorder-run-commit run))))))
 
 (test if-both-commit-and-override-commit-is-not-present
