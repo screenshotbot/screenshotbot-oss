@@ -65,7 +65,13 @@ deleted.")
    (snapshot-threads :initarg :snapshot-threads
                      :initform 4
                      :reader snapshot-threads
-                     :documentation "Number of threads to use when snapshotting.")))
+                     :documentation "Number of threads to use when snapshotting.")
+   (state :initform nil
+          :accessor store-object-subsystem-state
+          :documentation "NIL if the subsystem hasn't been restored (or has
+been closed), :RESTORING while the snapshot is being loaded, and :ACTIVE
+after that. Replaying the transaction log happens after the snapshot is
+loaded, so the state is :ACTIVE by then.")))
 
 (defun store-object-subsystem ()
   (or
@@ -1070,8 +1076,22 @@ output stream"
     (close-batch-streams snapshot-coordinator)))
 
 (defmethod close-subsystem ((store store) (subsystem store-object-subsystem))
+  (setf (store-object-subsystem-state subsystem) nil)
   (dolist (class-name (all-store-classes))
     (clear-class-indices (find-class class-name))))
+
+(defmethod restore-subsystem :around ((store store) (subsystem store-object-subsystem) &key until)
+  "Tracks the state of the subsystem while the snapshot is loaded. If
+loading the snapshot fails, the state goes back to NIL."
+  (declare (ignore until))
+  (let ((success nil))
+    (setf (store-object-subsystem-state subsystem) :restoring)
+    (unwind-protect
+         (multiple-value-prog1
+             (call-next-method)
+           (setf success t))
+      (setf (store-object-subsystem-state subsystem)
+            (when success :active)))))
 
 (defmethod restore-subsystem ((store store) (subsystem store-object-subsystem) &key until)
   ;; XXX check that until > snapshot time

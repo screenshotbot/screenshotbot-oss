@@ -124,6 +124,7 @@
 
            ;; Subsystems and subsystem API
            #:store-object-subsystem
+           #:store-object-subsystem-state
            #:blob-subsystem
 
            #:initialize-subsystem

@@ -771,3 +771,56 @@
           ;; how do we assert anything here? We'll find out later
           (write-encode-set-slots-in-background snapshot-coordinator))
         (is-false *object-changed-hook*)))))
+
+(defvar *recorded-subsystem-states* nil)
+
+(defclass state-recording-object (store-object)
+  ()
+  (:metaclass persistent-class))
+
+(defmethod initialize-transient-instance :after ((self state-recording-object))
+  (push (store-object-subsystem-state (store-object-subsystem))
+        *recorded-subsystem-states*))
+
+(test store-object-subsystem-state-is-nil-before-restore
+  (is (eql nil (store-object-subsystem-state
+                (make-instance 'store-object-subsystem)))))
+
+(test store-object-subsystem-state-is-nil-after-close
+  (let (subsystem)
+    (with-fixture datastore-test-class ()
+      (setf subsystem (store-object-subsystem))
+      (is (eql :active (store-object-subsystem-state subsystem))))
+    (is (eql nil (store-object-subsystem-state subsystem)))))
+
+(defdstest store-object-subsystem-state-is-active-when-replaying-transactions ()
+  (let ((*recorded-subsystem-states* nil))
+    (make-instance 'state-recording-object)
+    (is (equal '(:active) *recorded-subsystem-states*))
+    ;; There's no snapshot, so the object is recreated from the
+    ;; transaction log.
+    (restore)
+    (is (equal '(:active :active) *recorded-subsystem-states*))
+    (is (eql :active (store-object-subsystem-state (store-object-subsystem))))))
+
+(defdstest store-object-subsystem-state-is-restoring-when-loading-snapshot ()
+  (let ((*recorded-subsystem-states* nil))
+    (make-instance 'state-recording-object)
+    (snapshot)
+    (setf *recorded-subsystem-states* nil)
+    (restore)
+    (is (equal '(:restoring) *recorded-subsystem-states*))
+    (is (eql :active (store-object-subsystem-state (store-object-subsystem))))))
+
+(defdstest store-object-subsystem-state-is-nil-if-loading-the-snapshot-fails ()
+  (let ((subsystem (store-object-subsystem)))
+    (make-instance 'store-object)
+    (snapshot)
+    (with-open-file (s (bknr.datastore::store-subsystem-snapshot-pathname *store* subsystem)
+                       :direction :output
+                       :element-type '(unsigned-byte 8)
+                       :if-exists :supersede)
+      (write-byte (char-code #\Z) s))
+    (signals error
+      (restore))
+    (is (eql nil (store-object-subsystem-state subsystem)))))
