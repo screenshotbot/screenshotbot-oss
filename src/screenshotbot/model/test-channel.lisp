@@ -44,7 +44,10 @@
   (:import-from #:screenshotbot/model/api-key
                 #:api-key)
   (:import-from #:screenshotbot/user-api
-                #:user))
+                #:user)
+  (:import-from #:bknr.datastore
+                #:delete-object
+                #:with-transaction))
 
 (util/fiveam:def-suite)
 
@@ -388,3 +391,103 @@ had no channel method at all and answered NIL for everyone."
     (let ((outsider (make-instance 'user)))
       (is-true (auth:can-viewer-view (api outsider other-company) channel))
       (is-false (auth:can-viewer-edit (api outsider other-company) channel)))))
+
+(test runs-for-override-commit-happy-path
+  (with-fixture state ()
+    (let* ((channel (make-instance 'channel))
+           (run (make-recorder-run :channel channel
+                                   :commit-hash "merge"
+                                   :override-commit-hash "head")))
+      (make-recorder-run :channel channel
+                         :commit-hash "merge"
+                         :override-commit-hash "other-head")
+      (assert-that (runs-for-override-commit channel "head")
+                   (contains run)))))
+
+(test runs-for-override-commit-returns-newest-first
+  (with-fixture state ()
+    (let* ((channel (make-instance 'channel))
+           (run1 (make-recorder-run :channel channel
+                                    :commit-hash "merge1"
+                                    :override-commit-hash "head"))
+           (run2 (make-recorder-run :channel channel
+                                    :commit-hash "merge2"
+                                    :override-commit-hash "head")))
+      (assert-that (runs-for-override-commit channel "head")
+                   (contains run2 run1)))))
+
+(test runs-for-override-commit-when-it-is-the-same-as-the-commit-hash
+  (with-fixture state ()
+    (let* ((channel (make-instance 'channel))
+           (run (make-recorder-run :channel channel
+                                   :commit-hash "head"
+                                   :override-commit-hash "head")))
+      (assert-that (runs-for-override-commit channel "head")
+                   (contains run)))))
+
+(test runs-for-override-commit-does-not-match-the-commit-hash
+  (with-fixture state ()
+    (let* ((channel (make-instance 'channel)))
+      (make-recorder-run :channel channel
+                         :commit-hash "head")
+      (make-recorder-run :channel channel
+                         :commit-hash "head"
+                         :override-commit-hash "other-head")
+      (assert-that (runs-for-override-commit channel "head")
+                   (contains)))))
+
+(test runs-for-override-commit-only-looks-at-the-given-channel
+  (with-fixture state ()
+    (let* ((channel (make-instance 'channel))
+           (other-channel (make-instance 'channel))
+           (run (make-recorder-run :channel channel
+                                   :commit-hash "merge"
+                                   :override-commit-hash "head")))
+      (make-recorder-run :channel other-channel
+                         :commit-hash "merge"
+                         :override-commit-hash "head")
+      (assert-that (runs-for-override-commit channel "head")
+                   (contains run)))))
+
+(test runs-for-override-commit-with-no-hash
+  "Runs without an override hash shouldn't match a NIL or empty query."
+  (with-fixture state ()
+    (let* ((channel (make-instance 'channel)))
+      (make-recorder-run :channel channel
+                         :commit-hash "merge")
+      (make-recorder-run :channel channel
+                         :commit-hash "merge"
+                         :override-commit-hash "")
+      (is (eql nil (runs-for-override-commit channel nil)))
+      (is (eql nil (runs-for-override-commit channel ""))))))
+
+(test runs-for-override-commit-for-empty-channel
+  (with-fixture state ()
+    (is (eql nil (runs-for-override-commit (make-instance 'channel) "head")))))
+
+(test runs-for-override-commit-after-the-run-moves-channels
+  (with-fixture state ()
+    (let* ((channel (make-instance 'channel))
+           (other-channel (make-instance 'channel))
+           (run (make-recorder-run :channel channel
+                                   :commit-hash "merge"
+                                   :override-commit-hash "head")))
+      (with-transaction ()
+        (setf (recorder-run-channel run) other-channel))
+      (assert-that (runs-for-override-commit channel "head")
+                   (contains))
+      (assert-that (runs-for-override-commit other-channel "head")
+                   (contains run)))))
+
+(test runs-for-override-commit-after-the-run-is-deleted
+  (with-fixture state ()
+    (let* ((channel (make-instance 'channel))
+           (run1 (make-recorder-run :channel channel
+                                    :commit-hash "merge1"
+                                    :override-commit-hash "head"))
+           (run2 (make-recorder-run :channel channel
+                                    :commit-hash "merge2"
+                                    :override-commit-hash "head")))
+      (delete-object run1)
+      (assert-that (runs-for-override-commit channel "head")
+                   (contains run2)))))

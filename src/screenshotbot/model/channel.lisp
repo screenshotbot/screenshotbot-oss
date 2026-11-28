@@ -35,6 +35,8 @@
                 #:unchanged-runs-for-commit
                 #:recorder-run
                 #:recorder-run-commit
+                #:override-commit-hash
+                #:runs-for-channel
                 #:master-branch
                 #:active-run
                 #:recorder-previous-run
@@ -73,6 +75,7 @@
    #:channel-promotion-lock
    #:production-run-for
    #:runs-for-commit
+   #:runs-for-override-commit
    #:*channel-repo-overrides*
    #:masks
    #:channel-cv
@@ -377,6 +380,18 @@ every run the account has ever recorded."
               (fset:empty-map))
              commit)))))
     new-version))
+
+(defun runs-for-override-commit (channel override-commit-hash)
+  "Every run of CHANNEL whose OVERRIDE-COMMIT-HASH is OVERRIDE-COMMIT-HASH,
+newest first.
+
+This walks every run in the channel, so it's slow on big channels."
+  (unless (str:emptyp override-commit-hash)
+    (let ((result nil))
+      (fset:do-set (run (runs-for-channel channel))
+        (when (equal override-commit-hash (override-commit-hash run))
+          (push run result)))
+      result)))
 
 (defun %find-direct-production-run (channel &key commit)
   (let ((large-int most-positive-fixnum))
