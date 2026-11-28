@@ -104,3 +104,19 @@
     (bt:with-lock-held (*lock*)
       (tx-ensure-slot-constant-string objs slot-name))))
 
+(deftransaction tx-ensure-slot-plain-string (objs slot-name)
+  (dolist (obj objs)
+    (when (slot-boundp obj slot-name)
+      (let ((val (slot-value obj slot-name)))
+        (when (typep val 'constant-string)
+          (setf (slot-value obj slot-name)
+                (constant-string-string val)))))))
+
+(defun ensure-slot-plain-string (objs slot-name)
+  "The reverse of ENSURE-SLOT-CONSTANT-STRING: replace every CONSTANT-STRING
+in SLOT-NAME of OBJS with its string. NIL, unbound slots and plain
+strings are left alone, so this is safe to run more than once. The
+CONSTANT-STRING objects themselves are not deleted, since other slots
+may still refer to them."
+  (with-batches (objs objs :batch-size 1000)
+    (tx-ensure-slot-plain-string objs slot-name)))

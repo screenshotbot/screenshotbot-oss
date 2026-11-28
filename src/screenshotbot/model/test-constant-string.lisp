@@ -11,6 +11,7 @@
                 #:with-test-store)
   (:import-from #:screenshotbot/model/constant-string
                 #:ensure-slot-constant-string
+                #:ensure-slot-plain-string
                 #:constant-string-string
                 #:constant-string)
   (:import-from #:bknr.datastore
@@ -80,3 +81,22 @@
       'bar)
      (is (typep (slot-value obj 'bar)
                 'constant-string)))))
+
+(test ensure-slot-plain-string
+  (with-fixture state ()
+    (let ((obj (make-instance 'foo :bar (constant-string "car")))
+          (plain (make-instance 'foo :bar "dar"))
+          (empty (make-instance 'foo :bar nil))
+          (unbound (make-instance 'foo)))
+      (ensure-slot-plain-string
+       (list obj plain empty unbound)
+       'bar)
+      (is (equal "car" (slot-value obj 'bar)))
+      (is (typep (slot-value obj 'bar) 'string))
+      (is (equal "dar" (slot-value plain 'bar)))
+      (is (eql nil (slot-value empty 'bar)))
+      (is (not (slot-boundp unbound 'bar)))
+      (finishes
+        (ensure-slot-plain-string (list obj) 'bar))
+      (is (equal "car" (slot-value obj 'bar))))))
+
