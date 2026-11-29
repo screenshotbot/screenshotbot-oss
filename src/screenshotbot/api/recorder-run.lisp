@@ -589,7 +589,7 @@ promotion thread starts. Used by the API and by Replay"
 
     (add-company-run company run)
     (bt:with-lock-held ((channel-lock channel))
-      (bt:condition-notify (channel-cv channel)))))
+      (bt2:condition-broadcast (channel-cv channel)))))
 
 (defun start-promotion-thread (run)
   (with-tracing (:promotion-time :run (format nil "~a" run))
@@ -603,7 +603,7 @@ promotion thread starts. Used by the API and by Replay"
                (with-transaction ()
                  (setf (promotion-complete-p run) t))
                (bt:with-lock-held ((channel-lock channel))
-                 (bt:condition-notify (channel-cv channel)))))))))
+                 (bt2:condition-broadcast (channel-cv channel)))))))))
 
 (defun screenshot-records-api-to-internal (company channel screenshot-records)
   "Convert the json list of screenshot-records to a list of SCREENSHOT
