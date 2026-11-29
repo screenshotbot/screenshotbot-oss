@@ -6,6 +6,8 @@
 
 (defpackage :screenshotbot/abstract-pr-promoter
   (:use #:cl)
+  (:import-from #:gatekeeper/gatekeeper
+                #:defgk)
   (:import-from #:screenshotbot/promote-api
                 #:maybe-send-tasks
                 #:maybe-promote
@@ -213,6 +215,18 @@
          parent-commit
          :depth (1- depth)))))))
 
+(defgk :projected-runs)
+
+(defgeneric get-projected-run (run commit)
+  (:documentation "Estimate what a run on COMMIT would look like, starting from RUN,
+which was recorded on a different commit. The screenshots aren't
+stored, they are computed on the fly. Returns NIL if we can't make a
+good estimate.")
+  (:method (run commit)
+    ;; TODO: not implemented yet.
+    (declare (ignore run commit))
+    nil))
+
 (defun base-run-for-commit (channel commit)
   "The production run on CHANNEL for COMMIT.
 
@@ -225,13 +239,24 @@ run is then recorded at the merge commit, with the pushed commit as its
 OVERRIDE-COMMIT-HASH. For stacked diffs, the base of a PR is the head of
 the PR below it, i.e. that pushed commit, so looking up only by
 commit-hash would never find the run for the PR below. Looking up by
-OVERRIDE-COMMIT-HASH is what makes stacked diffs work there."
+OVERRIDE-COMMIT-HASH is what makes stacked diffs work there.
+
+A run found that way is really a run on the merge commit C, whose
+parents are A (the main branch) and B (COMMIT). Its screenshots include
+whatever changed on A, which B doesn't have. So we try to project the
+run back onto COMMIT, and only use the merge commit's run as is if we
+can't."
   (or
    (production-run-for channel :commit commit)
-   (car
-    (last
-     (remove-if-not #'trunkp
-                    (runs-for-override-commit channel commit))))))
+   (when-let ((override-run
+               (car
+                (last
+                 (remove-if-not #'trunkp
+                                (runs-for-override-commit channel commit))))))
+     (or
+      (when (gk:check :projected-runs (channel-company channel))
+        (get-projected-run override-run commit))
+      override-run))))
 
 (define-condition waiting-for-base-run ()
   ()
