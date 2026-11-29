@@ -66,7 +66,6 @@
   (:import-from #:screenshotbot/model/screenshot-key
                 #:screenshot-key)
   (:import-from #:screenshotbot/dashboard/compare
-                #:render-single-group-list
                 #:render-single-change-permalink
                 #:render-change-group)
   (:import-from #:screenshotbot/diff-report

@@ -86,8 +86,6 @@
                 #:diff-report-run
                 #:group-renamed-p
                 #:group
-                #:deleted-groups
-                #:added-groups
                 #:diff-report-changes
                 #:make-diff-report
                 #:actual-item
@@ -1479,28 +1477,6 @@ TYPE (see FILTER-GROUPS-BY-TYPE)."
                  :mapper (lambda (group)
                            (actual-item (car (diff-report:group-items group))))))
 
-(defun render-single-group-list (groups &key search (script-name (error "must provide script-name")))
-  (let* ((filter (lambda (group)
-                   (group-matches-p group search)))
-         (screenshots-viewer (screenshots-viewer-for-groups groups filter)))
-    <div>
-      ,(render-modal screenshots-viewer)
-
-      ,(paginated
-        (lambda (group i)
-          (render-added-or-deleted-group group i
-                                         :image-number i
-                                         :screenshots-viewer screenshots-viewer
-                                         :search search
-                                         :script-name script-name))
-        :num 12
-        :filter filter
-        :infinite-scroll t
-        :items groups
-        :pass-index-p t
-        :empty-view (no-screenshots))
-    </div>))
-
 (defun render-single-page-groups (run all-groups &key search (script-name (error "must provide script-name")))
   "Renders the changed, added, deleted and renamed groups in ALL-GROUPS as one
 list, in the order of ALL-GROUPS."
@@ -1531,8 +1507,7 @@ list, in the order of ALL-GROUPS."
                                             :image-number (gethash group image-numbers)
                                             :screenshots-viewer screenshots-viewer
                                             :search search
-                                            :script-name script-name
-                                            :single-page-p t))))
+                                            :script-name script-name))))
         :num 10
         :filter filter
         :infinite-scroll t
@@ -1544,27 +1519,24 @@ list, in the order of ALL-GROUPS."
 (defun render-added-or-deleted-group (group i &key image-number
                                                 screenshots-viewer
                                                 search
-                                                script-name
-                                                single-page-p)
+                                                script-name)
   "Renders a single added or deleted GROUP. I is the index shown in the
 header, IMAGE-NUMBER is the index of GROUP in SCREENSHOTS-VIEWER.
 
-If SINGLE-PAGE-P, the card takes the full width like the changed groups
-around it, the header says whether the group was added or deleted, and
-the border is green for added and red for deleted.
+The card takes the full width like the changed groups around it, the
+header says whether the group was added or deleted, and the border is
+green for added and red for deleted.
 
-GROUP can also be a RENAMED-GROUP (only on the single page, since only
-ALL-GROUPS has them). Its header shows the old title, an arrow and the
-new title."
-  <div class= (if single-page-p "col-12" "col-md-6") >
+GROUP can also be a RENAMED-GROUP. Its header shows the old title, an
+arrow and the new title."
+  <div class= "col-12" >
     <div class= (str:join " "
                           (list* "card" "mb-3"
-                                 (when single-page-p
-                                   (typecase group
-                                     (added-group
-                                      (list "border-success"))
-                                     (deleted-group
-                                      (list "border-danger")))))) >
+                                 (typecase group
+                                   (added-group
+                                    (list "border-success"))
+                                   (deleted-group
+                                    (list "border-danger"))))) >
       ,(maybe-tabulate
         (loop for group-item in (diff-report:group-items group)
               for screenshot = (actual-item group-item)
@@ -1602,14 +1574,13 @@ new title."
         :header
         <span>
           <h4 class= "screenshot-title" >
-            ,(when single-page-p
-               (etypecase group
-                 (added-group
-                  <span class= "badge bg-success">Added</span>)
-                 (deleted-group
-                  <span class= "badge bg-danger">Deleted</span>)
-                 (renamed-group
-                  nil)))
+            ,(etypecase group
+               (added-group
+                <span class= "badge bg-success">Added</span>)
+               (deleted-group
+                <span class= "badge bg-danger">Deleted</span>)
+               (renamed-group
+                nil))
             ,(when (group-renamed-p group)
                <span class= "badge bg-warning">Renamed</span>)
             <span class= "index">,(1+ i)</span>
@@ -1679,9 +1650,12 @@ WHY is either \"added\" or \"deleted\", and just describes why we're showing thi
           <single-change-header report-link=report-link >
             Newly ,(progn why) screenshot
           </single-change-header>
-          ,(render-single-group-list
+          ,(render-single-page-groups
+            (diff-report-run diff-report)
             (list
-             (make-instance 'diff-report::added-group
+             (make-instance (if (string= why "deleted")
+                                'deleted-group
+                                'added-group)
                             :diff-report diff-report
                             :title (screenshot-name key)
                             :items (list
