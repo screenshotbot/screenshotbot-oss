@@ -40,6 +40,7 @@
                 #:make-recorder-run
                 #:recorder-run-flags
                 #:backfill-run-flags
+                #:use-plain-string-for-override-commit-hash
                 #:+explicit-merge-base+
                 #:explicit-merge-base-p
                 #:pull-request-id
@@ -573,6 +574,23 @@ that are now transient or removed."
       (backfill-run-flags)
       (is (eql 0 (recorder-run-flags run)))
       (is (eql 5 (recorder-run-flags run-with-flags))))))
+
+(test use-plain-string-for-override-commit-hash
+  (with-fixture state ()
+    (let ((old-run (make-recorder-run
+                    :company company))
+          (new-run (make-recorder-run
+                    :company company
+                    :override-commit-hash "new")))
+      (setf (%override-commit-hash old-run) (constant-string "old"))
+      (use-plain-string-for-override-commit-hash)
+      (is (typep (%override-commit-hash old-run) 'string))
+      (is (equal "old" (override-commit-hash old-run)))
+      (is (equal "new" (override-commit-hash new-run)))
+      (is (eql nil (%override-commit-hash run)))
+      (finishes
+        (use-plain-string-for-override-commit-hash))
+      (is (equal "old" (override-commit-hash old-run))))))
 
 (test find-run-by-run-id
   (with-fixture state ()

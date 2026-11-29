@@ -75,6 +75,7 @@
                 #:def-cron)
   (:import-from #:screenshotbot/model/constant-string
                 #:ensure-slot-constant-string
+                #:ensure-slot-plain-string
                 #:constant-string
                 #:constant-string-string)
   (:import-from #:bknr.indices
@@ -1109,6 +1110,16 @@ rename or change the arguments of a function that's been passed here."
 
 (def-store-migration ("Set flags to 0 on recorder-runs" :version 49)
   (backfill-run-flags))
+
+(defun use-plain-string-for-override-commit-hash ()
+  "Turn OVERRIDE-COMMIT-HASH on every run back into a plain string. The
+version 28 migration made it a CONSTANT-STRING."
+  (ensure-slot-plain-string
+   (bknr.datastore:class-instances 'recorder-run)
+   'override-commit-hash))
+
+(def-store-migration ("Use plain strings for override-commit-hash on recorder-runs" :version 51)
+  (use-plain-string-for-override-commit-hash))
 
 (def-easy-macro do-runs-for-company (&binding run company &fn fn)
   (fset:do-map (run-id run (run-id-to-run-map company))
