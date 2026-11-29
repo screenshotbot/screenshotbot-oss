@@ -532,9 +532,15 @@ reviewable.)"
 (defmethod warn-if-not-merge-base ((promoter abstract-pr-promoter)
                                    (run recorder-run)
                                    (base-run recorder-run))
-  "If the base run we're using is not the merge-base, add a warning"
-  (unless (equal (pr-merge-base promoter run)
-                 (recorder-run-commit base-run))
+  "If the base run we're using is not the merge-base, add a warning.
+
+BASE-RUN may have been found through its OVERRIDE-COMMIT-HASH (see
+BASE-RUN-FOR-COMMIT), in which case its commit is a CI merge commit and
+the override commit is the one that matches the merge-base."
+  (unless (member (pr-merge-base promoter run)
+                  (list (recorder-run-commit base-run)
+                        (override-commit-hash base-run))
+                  :test #'equal)
     (push-run-warning run 'merge-base-failed-warning
                       :compared-against base-run)))
 

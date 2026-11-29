@@ -555,6 +555,17 @@
     (assert-that (recorder-run-warnings run)
                  (has-length 0))))
 
+(test warn-if-not-merge-base-accepts-the-override-commit
+  (with-fixture state ()
+    (warn-if-not-merge-base
+     promoter
+     run
+     (make-recorder-run
+      :commit-hash "merge"
+      :override-commit-hash "foo"))
+    (assert-that (recorder-run-warnings run)
+                 (has-length 0))))
+
 (test make-task-args-override-commit-hash
   (with-fixture state ()
     (let ((run (make-recorder-run
