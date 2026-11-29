@@ -19,6 +19,7 @@
                 #:channel-active-commits
                 #:channel-deleted-p
                 #:channel-company
+                #:runs-for-override-commit
                 #:production-run-for)
   (:import-from #:screenshotbot/user-api
                 #:channel-name
@@ -212,6 +213,26 @@
          parent-commit
          :depth (1- depth)))))))
 
+(defun base-run-for-commit (channel commit)
+  "The production run on CHANNEL for COMMIT.
+
+If no run was recorded at COMMIT, fall back to the oldest trunk run
+whose OVERRIDE-COMMIT-HASH is COMMIT.
+
+Some CI systems, e.g. GitHub Actions on pull_request events, check out
+and build a merge commit rather than the commit that was pushed. The
+run is then recorded at the merge commit, with the pushed commit as its
+OVERRIDE-COMMIT-HASH. For stacked diffs, the base of a PR is the head of
+the PR below it, i.e. that pushed commit, so looking up only by
+commit-hash would never find the run for the PR below. Looking up by
+OVERRIDE-COMMIT-HASH is what makes stacked diffs work there."
+  (or
+   (production-run-for channel :commit commit)
+   (car
+    (last
+     (remove-if-not #'trunkp
+                    (runs-for-override-commit channel commit))))))
+
 (define-condition waiting-for-base-run ()
   ()
   (:documentation "Signaled by RETRIEVE-RUN, once, just before it starts waiting for the
@@ -236,7 +257,7 @@ to wait, it first signals WAITING-FOR-BASE-RUN."))
              (anaphora:acond
                ((null base-commit)
                 (return nil))
-               ((production-run-for channel :commit base-commit)
+               ((base-run-for-commit channel base-commit)
                 (return it))
                ((commit-finalized-p (channel-company channel) base-commit)
                 (format-log logger :info "Commit was finalized, calling failover")

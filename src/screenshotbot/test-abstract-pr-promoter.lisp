@@ -243,6 +243,66 @@
                    (is-not (contains-string "Waiting 0s before checking again"))))))
 
 
+(test run-retriever-falls-back-to-the-override-commit
+  (with-fixture state ()
+    (let* ((run (make-recorder-run
+                 :commit-hash "merge"
+                 :override-commit-hash "abcd"
+                 :trunkp t
+                 :channel channel))
+           (retriever (make-instance 'run-retriever
+                                     :sleep-time 0))
+           (logger (make-instance 'test-logger)))
+      (is (equal run (retrieve-run retriever channel "abcd"
+                                   logger)))
+      (assert-that (get-output-stream-string
+                    (test-logger-stream logger))
+                   (is-not (contains-string "Waiting 0s before checking again"))))))
+
+(test run-retriever-prefers-the-commit-hash-over-the-override-commit
+  (with-fixture state ()
+    (make-recorder-run
+     :commit-hash "merge"
+     :override-commit-hash "abcd"
+     :trunkp t
+     :channel channel)
+    (let* ((run (make-recorder-run
+                 :commit-hash "abcd"
+                 :trunkp t
+                 :channel channel))
+           (retriever (make-instance 'run-retriever
+                                     :sleep-time 0)))
+      (is (equal run (retrieve-run retriever channel "abcd"
+                                   +empty-logger+))))))
+
+(test run-retriever-picks-the-oldest-override-commit-run
+  (with-fixture state ()
+    (let* ((run (make-recorder-run
+                 :commit-hash "merge1"
+                 :override-commit-hash "abcd"
+                 :trunkp t
+                 :channel channel))
+           (retriever (make-instance 'run-retriever
+                                     :sleep-time 0)))
+      (make-recorder-run
+       :commit-hash "merge2"
+       :override-commit-hash "abcd"
+       :trunkp t
+       :channel channel)
+      (is (equal run (retrieve-run retriever channel "abcd"
+                                   +empty-logger+))))))
+
+(test run-retriever-ignores-non-trunk-override-commit-runs
+  (with-fixture state ()
+    (make-recorder-run
+     :commit-hash "merge"
+     :override-commit-hash "abcd"
+     :channel channel)
+    (let ((retriever (make-instance 'run-retriever
+                                    :sleep-time 0)))
+      (is (equal nil (retrieve-run retriever channel "abcd"
+                                   +empty-logger+))))))
+
 (test format-updated-summary
   (with-fixture state ()
     (let ((user (make-instance 'user
