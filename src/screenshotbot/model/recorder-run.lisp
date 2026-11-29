@@ -197,6 +197,11 @@ we can write methods that are generic to both."))
 (defmethod should-index-objects-for-class-p ((class (eql (find-class 'abstract-run))))
   nil)
 
+(defindex +override-commit-hash-index+
+  'hash-index
+  :test #'equal
+  :slot-name 'override-commit-hash)
+
 (defindex +shard-key-index+
   'fset-set-index
   :slot-name '%key)
@@ -390,12 +395,20 @@ restored.")
       :initform nil
       :initarg :override-commit-hash
       :accessor %override-commit-hash
+      :index +override-commit-hash-index+
+      :index-reader %runs-for-override-commit-hash
       :documentation "Override the pull request commit hash that will be
     used to update the Pull Request (either GitHub or Bitbucket)
 
 New runs store a plain string. Older runs, snapshots and transaction
 logs may still hold a CONSTANT-STRING, so read it through
-OVERRIDE-COMMIT-HASH, which accepts both.")
+OVERRIDE-COMMIT-HASH, which accepts both.
+
+Indexed by +OVERRIDE-COMMIT-HASH-INDEX+. The index is keyed by the
+slot's raw value, so a run still holding a CONSTANT-STRING (before the
+version 51 migration) isn't found by its string. After a hot reload
+that adds the index, existing runs aren't in it until the next
+restart.")
      (%compare-threshold
       :initform nil
       :initarg :compare-threshold

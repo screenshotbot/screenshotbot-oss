@@ -51,7 +51,8 @@
                 #:recorder-run-warnings
                 #:%recorder-run-warnings
                 #:not-fast-forward-promotion-warning
-                #:%run)
+                #:%run
+                #:%runs-for-override-commit-hash)
   (:import-from #:util/store
                 #:with-test-store)
   (:import-from #:fiveam-matchers/core
@@ -820,3 +821,41 @@ that are now transient or removed."
 (test persisted-channel-runs-is-empty-for-new-channel
   (with-fixture state ()
     (is (fset:empty? (runs-for-channel (make-instance 'channel))))))
+
+(test override-commit-hash-index
+  (with-fixture state ()
+    (let ((run1 (make-recorder-run
+                 :company company
+                 :override-commit-hash "head"))
+          (run2 (make-recorder-run
+                 :company company
+                 :override-commit-hash "head")))
+      (make-recorder-run
+       :company company
+       :override-commit-hash "other-head")
+      (assert-that (%runs-for-override-commit-hash "head")
+                   (contains-in-any-order run1 run2))
+      (is (eql nil (%runs-for-override-commit-hash "missing")))
+      (is (eql nil (%runs-for-override-commit-hash nil))))))
+
+(test override-commit-hash-index-after-delete
+  (with-fixture state ()
+    (let ((run1 (make-recorder-run
+                 :company company
+                 :override-commit-hash "head"))
+          (run2 (make-recorder-run
+                 :company company
+                 :override-commit-hash "head")))
+      (delete-object run1)
+      (assert-that (%runs-for-override-commit-hash "head")
+                   (contains run2)))))
+
+(test override-commit-hash-index-after-migrating-to-plain-strings
+  (with-fixture state ()
+    (let ((run (make-recorder-run
+                :company company)))
+      (setf (%override-commit-hash run) (constant-string "old"))
+      (is (eql nil (%runs-for-override-commit-hash "old")))
+      (use-plain-string-for-override-commit-hash)
+      (assert-that (%runs-for-override-commit-hash "old")
+                   (contains run)))))
