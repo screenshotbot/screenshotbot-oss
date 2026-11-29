@@ -160,17 +160,8 @@
    #:render-acceptable
    #:render-diff-report
    #:warmup-comparison-images)
-  (:import-from #:gatekeeper/gatekeeper
-                #:defgk)
   (:local-nicknames (#:diff-report #:screenshotbot/diff-report)))
 (in-package :screenshotbot/dashboard/compare)
-
-;; When enabled for a company, the comparison page shows all the
-;; changed, added and deleted screenshots on a single page in one
-;; linear order, instead of in separate tabs. On by default; a company
-;; can be switched back to the tabs with GK:CREATE (default NIL) and
-;; per-company ACLs.
-(defgk :single-page-comparison :enabledp t)
 
 ;; fake symbols for bknr migration
 (progn
@@ -1157,59 +1148,26 @@ native change in prod."
            </app-template>))))))
 
 
-(deftag compare-tab-a (body &key type default-type)
-  <a class= (format nil "nav-link ~a" (when (string= type default-type) "active"))
-     href= "#" data-type= type >
-    ,@body
-  </a>)
-
 (deftag render-compare-header (&key more acceptable report run
                                default-type
-                               single-page-p
-                               all-groups
-                               changes-groups
-                               added-groups
-                               deleted-groups)
+                               all-groups)
   <div class= "compare-header-wrapper headroom">
     <div class= "content">
       <div class= "d-flex  flex-wrap justify-content-between compare-header" >
 
         <channel-search-bar channel= (recorder-run-channel run)
                             target= ".report-result"
-                            search-p= (not single-page-p) >
+                            search-p=nil >
           <render-run-tags tags= (recorder-run-tags run) />
         </channel-search-bar>
 
         <div class= "options" >
           <ul class= "nav nav-pills report-selector" data-target= ".report-result" >
-            ,(when single-page-p
-               ;; The search box goes to the right of the filter,
-               ;; instead of next to the channel name.
-               <markup:merge-tag>
-                 <single-page-filter all-groups=all-groups
-                                     selected-type=default-type />
-                 <li class= "nav-item" >
-                   <search-box target= ".report-result" />
-                 </li>
-               </markup:merge-tag>)
-            ,(unless single-page-p
-               <markup:merge-tag>
-                 <li class= "nav-item">
-                   <compare-tab-a type= "changes" default-type=default-type >
-                     ,(length changes-groups) changes
-                   </compare-tab-a>
-                 </li>
-                 <li class= "nav-item">
-                   <compare-tab-a type= "added" default-type=default-type >
-                     ,(length added-groups) added
-                   </compare-tab-a>
-                 </li>
-                 <li class= "nav-item">
-                   <compare-tab-a type= "deleted" default-type=default-type >
-                     ,(length deleted-groups) deleted
-                   </compare-tab-a>
-                 </li>
-               </markup:merge-tag>)
+            <single-page-filter all-groups=all-groups
+                                selected-type=default-type />
+            <li class= "nav-item" >
+              <search-box target= ".report-result" />
+            </li>
 
             <markup:merge-tag>
               <li class= "nav-item" >
@@ -1273,50 +1231,28 @@ additional actions in the More dropdown menu.
          (run (diff-report:diff-report-run diff-report))
          (to (diff-report:diff-report-previous-run diff-report))
          (script-name (or script-name (hunchentoot:script-name*))))
-    (let* ((changes-groups (diff-report:changes-groups report))
-           (added-groups (diff-report:added-groups report))
-           (deleted-groups (diff-report:deleted-groups report))
-           (single-page-p (gk:check :single-page-comparison (recorder-run-company run)))
-           (all-groups (when single-page-p
-                         (fset:convert 'list (diff-report:all-groups report))))
+    (let* ((all-groups (fset:convert 'list (diff-report:all-groups report)))
            (default-type
              (or
                (hunchentoot:parameter "type")
-               (cond
-                  (single-page-p "all")
-                  (changes-groups "changes")
-                  (added-groups "added")
-                  (deleted-groups "deleted")
-                  (t "changes")))))
+               "all")))
       <markup:merge-tag>
         <render-compare-header acceptable=acceptable more=more
                                report=report
                                run=run
                                default-type=default-type
-                               single-page-p=single-page-p
-                               all-groups=all-groups
-                               changes-groups=changes-groups
-                               added-groups=added-groups
-                               deleted-groups=deleted-groups />
+                               all-groups=all-groups />
 
         <div class= "content">
           ,@children
 
           <div class= "report-result"
                data-update= (nibble (:name :u-r-res) (report-result run
-               changes-groups
-               added-groups
-               deleted-groups
-               :single-page-p single-page-p
-               :all-groups all-groups
+               all-groups
                :script-name script-name))
                data-args= (json:encode-json-to-string `((:type . ,default-type))) >
             ,(report-result run
-                            changes-groups
-                            added-groups
-                            deleted-groups
-                            :single-page-p single-page-p
-                            :all-groups all-groups
+                            all-groups
                             :script-name script-name
                             :type default-type)
           </div>
@@ -1526,37 +1462,15 @@ to All are hidden on small screens, where they don't fit."
       </ul>
     </li>))
 
-(defun report-result (run changes-groups added-groups deleted-groups
+(defun report-result (run all-groups
                       &key
                         (type (hunchentoot:parameter "type"))
-                        single-page-p
-                        all-groups
                         (script-name (error "must provide :script-name")))
-  "If SINGLE-PAGE-P, renders ALL-GROUPS on one page, keeping only the
-groups of TYPE (see FILTER-GROUPS-BY-TYPE)."
+  "Renders ALL-GROUPS on one page, keeping only the groups of
+TYPE (see FILTER-GROUPS-BY-TYPE)."
   (let ((search (hunchentoot:parameter "search")))
-    (cond
-      (single-page-p
-       (render-single-page-groups run (filter-groups-by-type all-groups type)
-                                  :search search :script-name script-name))
-      ((string-equal "added" type)
-       (render-single-group-list added-groups :search search :script-name script-name))
-      ((string-equal "deleted" type)
-       (render-single-group-list deleted-groups :search search :script-name script-name))
-      (t
-       <div class= "">
-           ,(paginated
-             (lambda (group index)
-               (render-change-group group run script-name  :search search
-                                    :index index))
-             :num 10
-             :pass-index-p t
-             :filter (lambda (group)
-                       (group-matches-p group search))
-             :items changes-groups
-             :infinite-scroll t
-             :empty-view (no-screenshots))
-       </div>))))
+    (render-single-page-groups run (filter-groups-by-type all-groups type)
+                               :search search :script-name script-name)))
 
 (defun screenshots-viewer-for-groups (groups filter)
   (make-instance 'screenshots-viewer

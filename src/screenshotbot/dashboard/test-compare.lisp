@@ -814,7 +814,7 @@ started computing them."
 (defun render-to-string (html)
   (markup:write-html html))
 
-(test single-page-comparison-is-on-by-default
+(test single-page-comparison-has-no-tabs
   (with-fixture state ()
     (with-fixture single-page-comparison ()
       (let ((html (render-to-string (render))))
@@ -834,21 +834,9 @@ started computing them."
         ;; With no groups, the filter is just a plain All.
         (is (not (search "data-type=\"changes\"" html)))))))
 
-(test single-page-comparison-can-be-turned-off
-  (with-fixture state ()
-    (with-fixture single-page-comparison ()
-      (gk:create :single-page-comparison :default nil)
-      (let ((html (render-to-string (render))))
-        (assert-that html
-                     (contains-string "data-type=\"added\""))
-        (is (not (search "badge bg-success" html)))
-        (is (not (search "border-success" html)))))))
-
 (test single-page-comparison-renders-all-groups-in-order
   (with-fixture state ()
     (with-fixture single-page-comparison ()
-      (gk:create :single-page-comparison)
-      (gk:allow :single-page-comparison company)
       (let ((html (render-to-string (render))))
         ;; The tabs are gone (the filter dropdown has data-types too).
         (is (not (search "<a class=\"nav-link" html)))
@@ -869,8 +857,6 @@ started computing them."
 (def-fixture single-page-rename ()
   (with-test-user (:company company
                    :logged-in-p t)
-    (gk:create :single-page-comparison)
-    (gk:allow :single-page-comparison company)
     (let* ((channel (make-instance 'channel
                                    :company company
                                    :name "bleh"))
@@ -957,8 +943,6 @@ started computing them."
 (test single-page-comparison-renders-the-filter-dropdown
   (with-fixture state ()
     (with-fixture single-page-comparison ()
-      (gk:create :single-page-comparison)
-      (gk:allow :single-page-comparison company)
       (let ((html (render-to-string (render))))
         (assert-that html
                      (contains-string "single-page-filter")
@@ -973,10 +957,9 @@ started computing them."
     (with-fixture single-page-comparison ()
       (let* ((diff-report (make-diff-report one two))
              (html (render-to-string
-                    (report-result one nil nil nil
+                    (report-result one
+                                   (fset:convert 'list (all-groups diff-report))
                                    :type "added"
-                                   :single-page-p t
-                                   :all-groups (fset:convert 'list (all-groups diff-report))
                                    :script-name "/report/test"))))
         (assert-that html
                      (contains-string "added-one"))
@@ -998,21 +981,9 @@ started computing them."
         (is (< (search "single-page-filter" html) search))
         (is (< search (search "btn btn-secondary dropdown-toggle" html)))))))
 
-(test tabbed-comparison-keeps-search-next-to-the-channel-name
-  (with-fixture state ()
-    (with-fixture single-page-comparison ()
-      (gk:create :single-page-comparison :default nil)
-      (let* ((html (render-to-string (render)))
-             (search (search "search-toggle" html)))
-        (is-true search)
-        (is (< (search "channel-search-bar-name" html) search))
-        (is (< search (search "data-type=\"changes\"" html)))))))
-
 (screenshot-test single-page-comparison
   (with-fixture state ()
     (with-fixture single-page-comparison ()
-      (gk:create :single-page-comparison)
-      (gk:allow :single-page-comparison company)
       (snap-all-images)
       (app-template
        :body-class "dashboard"
