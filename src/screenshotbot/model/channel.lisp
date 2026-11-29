@@ -36,7 +36,7 @@
                 #:recorder-run
                 #:recorder-run-commit
                 #:override-commit-hash
-                #:runs-for-channel
+                #:%runs-for-override-commit-hash
                 #:master-branch
                 #:active-run
                 #:recorder-previous-run
@@ -385,13 +385,15 @@ every run the account has ever recorded."
   "Every run of CHANNEL whose OVERRIDE-COMMIT-HASH is OVERRIDE-COMMIT-HASH,
 newest first.
 
-This walks every run in the channel, so it's slow on big channels."
+Looked up through +OVERRIDE-COMMIT-HASH-INDEX+, so this only touches
+runs with that hash, not every run in the channel."
   (unless (str:emptyp override-commit-hash)
-    (let ((result nil))
-      (fset:do-set (run (runs-for-channel channel))
-        (when (equal override-commit-hash (override-commit-hash run))
-          (push run result)))
-      result)))
+    (sort
+     (loop for run in (%runs-for-override-commit-hash override-commit-hash)
+           if (eql channel (recorder-run-channel run))
+             collect run)
+     #'>
+     :key #'store-object-id)))
 
 (defun %find-direct-production-run (channel &key commit)
   (let ((large-int most-positive-fixnum))
