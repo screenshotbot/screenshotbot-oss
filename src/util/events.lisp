@@ -27,7 +27,6 @@
   (:export
    #:event-engine
    #:with-tracing
-   #:delete-old-data
    #:db-engine
    #:push-counter-event))
 (in-package :util/events)
@@ -52,9 +51,6 @@
 
 
 (defmethod push-event-impl (engine name &rest args)
-  nil)
-
-(defmethod delete-old-data (engine)
   nil)
 
 (defclass event ()
@@ -148,12 +144,6 @@
     (atomics:atomic-push
      ev *events*)))
 
-(defmethod delete-old-data ((engine db-engine))
-  (with-db (db engine)
-    (clsql:execute-command
-     "delete from event where created_at < date_sub(now(), interval 1 month) "
-     :database db)))
-
 (defmethod flush-events (engine)
   (values))
 
@@ -220,6 +210,3 @@
 
 (def-cron flush-counter-events (:step-min 5)
   (flush-counter-events))
-
-(def-cron delete-old-data (:minute 0 :hour 7)
-  (delete-old-data (event-engine (safe-installation))))
