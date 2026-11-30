@@ -30,7 +30,12 @@
   (:import-from #:util/testing
                 #:with-fake-request)
   (:import-from #:screenshotbot/model/recorder-run
+                #:unchanged-run
                 #:make-recorder-run)
+  (:import-from #:screenshotbot/api/recorder-run
+                #:start-promotion-thread)
+  (:import-from #:screenshotbot/model/batch
+                #:batch)
   (:import-from #:screenshotbot/model/screenshot-map
                 #:make-screenshot-map)
   (:import-from #:screenshotbot/model/image
@@ -89,7 +94,7 @@
 (test happy-path
   (with-fixture state ()
     (is-false (company-reports company))
-    (maybe-send-tasks promoter run2)
+    (%maybe-send-tasks run2)
     (is-true (company-reports company))
     #+nil
     (is (equal "http://foo/1"
@@ -102,17 +107,91 @@
             (make-screenshot-map channel nil))
       (setf (run-screenshot-map run2)
             (make-screenshot-map channel nil)))
-    (maybe-send-tasks promoter run2)
+    (%maybe-send-tasks run2)
     (is-false (company-reports company))))
 
 (test happy-path-for-first-task
   (with-fixture state ()
-    (maybe-send-tasks promoter run1)
+    (%maybe-send-tasks run1)
     ;; Since there were no screenshots in run1 
     (is-false (company-reports company))))
 
 (test we-send-a-report-for-the-first-run
   (with-fixture state (:run1-screenshots '("bar"))
-    (maybe-send-tasks promoter run1)
-    ;; Since there were no screenshots in run1 
+    (%maybe-send-tasks run1)
+    ;; Since there were no screenshots in run1
     (is-true (company-reports company))))
+
+(test master-promoter-sends-tasks-after-promotion
+  (with-fixture state ()
+    (let ((promotedp nil))
+      (cl-mock:with-mocks ()
+        (cl-mock:if-called 'maybe-promote-run
+                           (lambda (run &rest args)
+                             (declare (ignore args))
+                             (is (eql run2 run))
+                             ;; Tasks must not have been sent yet
+                             (is-false (company-reports company))
+                             (setf promotedp t)))
+        (maybe-promote promoter run2)
+        (is-true promotedp)
+        (is-true (company-reports company))))))
+
+(test master-promoter-sends-tasks-even-if-promotion-crashes
+  (with-fixture state ()
+    (cl-mock:with-mocks ()
+      (cl-mock:if-called 'trivial-backtrace:print-backtrace
+                         (lambda (e &rest args)
+                           (declare (ignore e args))))
+      (cl-mock:if-called 'maybe-promote-run
+                         (lambda (run &rest args)
+                           (declare (ignore run args))
+                           (error "promotion crashed")))
+      (finishes
+        (maybe-promote promoter run2))
+      (is-true (company-reports company)))))
+
+(def-fixture send-tasks-mock ()
+  (let ((sent-tasks-p nil))
+    (cl-mock:with-mocks ()
+      (cl-mock:if-called '%maybe-send-tasks
+                         (lambda (run)
+                           (declare (ignore run))
+                           (setf sent-tasks-p t)))
+      (&body))))
+
+(test master-promoter-does-not-send-tasks-for-unchanged-run
+  (with-fixture state ()
+    (with-fixture send-tasks-mock ()
+      (let ((unchanged-run (make-instance 'unchanged-run
+                                          :channel channel
+                                          :commit "abcd")))
+        (maybe-promote promoter unchanged-run)
+        (is-false sent-tasks-p)))))
+
+(test master-promoter-does-not-send-tasks-for-batch
+  (with-fixture state ()
+    (with-fixture send-tasks-mock ()
+      (let ((batch (make-instance 'batch
+                                  :company company
+                                  :commit "abcd"
+                                  :name "my-batch")))
+        (maybe-promote promoter batch)
+        (is-false sent-tasks-p)))))
+
+(test start-promotion-thread-sends-tasks-exactly-once
+  (with-fixture state ()
+    (let ((num-sends 0))
+      (cl-mock:with-mocks ()
+        (cl-mock:if-called 'list-promoters
+                           (lambda ()
+                             (list (make-instance 'master-promoter))))
+        (cl-mock:if-called 'maybe-promote-run
+                           (lambda (run &rest args)
+                             (declare (ignore run args))))
+        (cl-mock:if-called '%maybe-send-tasks
+                           (lambda (run)
+                             (is (eql run2 run))
+                             (incf num-sends)))
+        (start-promotion-thread run2)
+        (is (eql 1 num-sends))))))

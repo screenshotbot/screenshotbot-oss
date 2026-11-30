@@ -141,9 +141,6 @@
   (with-extras (("run" run))
     (call-next-method)))
 
-(defmethod maybe-promote ((promoter master-promoter) run)
-  (maybe-promote-run run))
-
 (defclass delegating-promoter (promoter)
   ((delegates :initarg :delegates
               :accessor delegates)))
@@ -156,6 +153,17 @@
   (handler-bind ((error (lambda (e)
                           (format-log run :error "Promotion error: ~a" e))))
     (fn)))
+
+(defmethod maybe-promote ((promoter master-promoter) run)
+  ;; An error in the promotion must not stop us from sending tasks:
+  ;; the run might already have been promoted (FINALIZE-PROMOTION
+  ;; sets the active-run before it talks to the Git provider to
+  ;; check if the repo is public). %MAYBE-SEND-TASKS checks
+  ;; WAS-PROMOTED-P itself.
+  (ignore-and-log-errors ()
+    (with-log-errors (run)
+      (maybe-promote-run run)))
+  (%maybe-send-tasks run))
 
 
 (defmethod maybe-promote ((promoter delegating-promoter) run)

@@ -89,7 +89,8 @@ Don't panic! This is might not be a regression! Usually screenshot changes are i
   t)
 
 (defmethod maybe-send-tasks ((promoter master-promoter) run)
-  (%maybe-send-tasks run))
+  ;; Tasks are now sent by MAYBE-PROMOTE on the master-promoter.
+  (values))
 
 (defclass channel-promoted-payload (webhook-payload)
   ((channel :initarg :channel
