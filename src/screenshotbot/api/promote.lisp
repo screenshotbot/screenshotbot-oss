@@ -44,8 +44,6 @@
   (:import-from #:screenshotbot/model/batch
                 #:finalize-batch
                 #:batch)
-  (:import-from #:screenshotbot/promote-api
-                #:maybe-send-tasks)
   (:import-from #:easy-macros
                 #:def-easy-macro)
   (:import-from #:util/events
@@ -178,10 +176,6 @@
 
 (defmethod maybe-promote :before (promoter run)
   (format-log run :info "Running promoter: ~s on ~s" promoter run))
-
-(defmethod maybe-send-tasks ((promoter delegating-promoter) run)
-  (dolist (delegate (delegates promoter))
-    (maybe-send-tasks delegate run)))
 
 (defmethod channel-ancestorp ((channel channel) commit1 commit2)
   "check if COMMIT1 is an ancestor of COMMIT2"
@@ -490,7 +484,4 @@
 
 (defmethod maybe-promote ((promoter master-promoter) (run unchanged-run))
   ;; Do nothing!
-  (values))
-
-(defmethod maybe-send-tasks ((promoter master-promoter) (run unchanged-run))
   (values))

@@ -121,9 +121,6 @@
 (defmethod make-promoter-for-acceptable ((self diff-acceptable))
   (make-instance 'phabricator-promoter))
 
-(defmethod maybe-send-tasks ((promoter phabricator-promoter) run)
-  (values))
-
 ;; TODO: also add a `previous-reviews :before` to wait until the run
 ;; gets a revision ID.
 (defmethod promoter-pull-id ((promoter phabricator-promoter) run)

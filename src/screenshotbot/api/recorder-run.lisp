@@ -598,8 +598,7 @@ promotion thread starts. Used by the API and by Replay"
            (with-promotion-log (run)
              (unwind-protect
                   (let ((promoter (make-instance 'default-promoter)))
-                    (maybe-promote promoter run)
-                    (maybe-send-tasks promoter run))
+                    (maybe-promote promoter run))
                (with-transaction ()
                  (setf (promotion-complete-p run) t))
                (bt:with-lock-held ((channel-lock channel))

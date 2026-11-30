@@ -9,7 +9,6 @@
   (:use #:cl
         #:screenshotbot/abstract-pr-promoter)
   (:import-from #:screenshotbot/promote-api
-                #:maybe-send-tasks
                 #:plugin-promoter)
   (:import-from #:screenshotbot/pro/bitbucket/plugin
                 #:bitbucket-repo
@@ -177,11 +176,6 @@
               :audit-log audit-log)))))
     (bitbucket-error (e)
       (values))))
-
-(auto-restart:with-auto-restart ()
-  (defmethod maybe-send-tasks ((promoter bitbucket-promoter) run)
-    (values)))
-
 
 (defmethod plugin-promoter ((plugin bitbucket-plugin))
   (make-instance 'bitbucket-promoter

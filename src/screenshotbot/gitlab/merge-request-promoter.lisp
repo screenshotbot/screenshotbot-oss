@@ -229,9 +229,4 @@ changes. (T2107) This in-memory cache avoids that.")
        (apply #'make-instance 'gitlab-update-build-status-payload
               args)))))
 
-(auto-restart:with-auto-restart ()
-  (defmethod maybe-send-tasks ((promoter merge-request-promoter) run)
-    (values)))
-
-
 (register-promoter 'merge-request-promoter)

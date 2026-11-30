@@ -60,8 +60,6 @@
                 #:*installation*)
   (:import-from #:screenshotbot/task-integration-api
                 #:send-task)
-  (:import-from #:screenshotbot/promote-api
-                #:maybe-send-tasks)
   (:import-from #:screenshotbot/replay/proxy
                 #:ensure-proxy
                 #:*replay-proxy*

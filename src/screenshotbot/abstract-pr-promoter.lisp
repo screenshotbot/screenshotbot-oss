@@ -9,7 +9,6 @@
   (:import-from #:gatekeeper/gatekeeper
                 #:defgk)
   (:import-from #:screenshotbot/promote-api
-                #:maybe-send-tasks
                 #:maybe-promote
                 #:promoter)
   (:import-from #:screenshotbot/report-api
@@ -731,9 +730,6 @@ we return NIL."
                :summary summary
                :details-url (make-details-url 'screenshotbot/dashboard/reports:report-page
                                               :id (oid report)))))
-
-(defmethod maybe-send-tasks ((promoter abstract-pr-promoter) run)
-  (values))
 
 (defmethod maybe-promote :around ((promoter abstract-pr-promoter) (run unchanged-run))
   (log:info "calling promotion for unchanged-run")

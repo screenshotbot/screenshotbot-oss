@@ -12,7 +12,6 @@
                 #:plugins
                 #:promoters)
   (:export
-   #:maybe-send-tasks
    #:maybe-promote
    #:promoter
    #:register-promoter
@@ -29,8 +28,6 @@
                          out)
   (format out "#<~a>"
           (string (type-of promoter))))
-
-(defgeneric maybe-send-tasks (promoter run))
 
 (defgeneric maybe-promote (promoter run))
 
