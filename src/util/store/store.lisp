@@ -58,6 +58,7 @@
   (:import-from #:util/cron
                 #:cron-enabled-on-store-p)
   (:import-from #:util/threading
+                #:*propagated-symbols*
                 #:wait-for-zero-threads
                 #:make-thread
                 #:ignore-and-log-errors
@@ -423,7 +424,13 @@ In original bknr.datastore:
          (makunbound '*store*)))
       (t
        (let ((*store* nil)
-             (util/store::*object-store* nil))
+             (util/store::*object-store* nil)
+             ;; These bindings only exist on this thread, so without
+             ;; this any thread started by the test would not see the
+             ;; test store.
+             (*propagated-symbols* (list* '*store*
+                                          'util/store::*object-store*
+                                          *propagated-symbols*)))
          (inner-work))))))
 
 (defun clear-indices-for-tests ()

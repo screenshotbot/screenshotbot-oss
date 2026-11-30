@@ -48,6 +48,7 @@
                 #:estimate-wait-timeout
                 #:find-complete-run
                 #:work-branch-matches-p
+                #:*current-logger*
                 #:with-log-errors
                 #:delegating-promoter)
   (:import-from #:screenshotbot/promote-api
@@ -338,6 +339,102 @@ the promotion history."
         (finishes
           (maybe-promote dp run))
         (is-true loggedp)))))
+
+(defclass barrier ()
+  ((lock :initform (bt:make-lock "barrier")
+         :reader lock)
+   (cv :initform (bt:make-condition-variable)
+       :reader cv)
+   (arrived :initform 0
+            :accessor arrived))
+  (:documentation "Lets a delegate wait until the other delegates are running too."))
+
+(defclass barrier-promoter ()
+  ((barrier :initarg :barrier
+            :reader barrier)
+   (expected :initarg :expected
+             :reader expected)
+   (saw-everyone-p :initform nil
+                   :accessor saw-everyone-p)))
+
+(defmethod maybe-promote ((self barrier-promoter) run)
+  (let ((barrier (barrier self))
+        (deadline (+ (get-universal-time) 30)))
+    (bt:with-lock-held ((lock barrier))
+      (incf (arrived barrier))
+      (bt:condition-notify (cv barrier))
+      (loop until (or (>= (arrived barrier) (expected self))
+                      (> (get-universal-time) deadline))
+            do (bt:condition-wait (cv barrier) (lock barrier) :timeout 1))
+      (setf (saw-everyone-p self)
+            (>= (arrived barrier) (expected self)))
+      ;; Each waiter wakes up the next one
+      (bt:condition-notify (cv barrier)))))
+
+(test delegating-promoter-runs-delegates-in-parallel
+  "Each delegate blocks until all of them have started, so this only
+passes if they're running at the same time."
+  (with-fixture state ()
+    (let* ((barrier (make-instance 'barrier))
+           (delegates (loop repeat 3
+                            collect (make-instance 'barrier-promoter
+                                                   :barrier barrier
+                                                   :expected 3)))
+           (dp (make-instance 'delegating-promoter
+                              :delegates delegates)))
+      (finishes
+        (maybe-promote dp run1))
+      (is (equal '(t t t) (mapcar #'saw-everyone-p delegates))))))
+
+(defclass slow-promoter (fake-promoter)
+  ())
+
+(defmethod maybe-promote ((self slow-promoter) run)
+  ;; If the nursery gets cancelled, then this exits without setting
+  ;; INVOKEDP
+  (nursery:nursery-sleep 0.5)
+  (setf (invokedp self) t))
+
+(test delegating-promoter-waits-for-all-delegates
+  (with-fixture state ()
+    (let* ((delegate (make-instance 'slow-promoter))
+           (dp (make-instance 'delegating-promoter
+                              :delegates (list delegate))))
+      (maybe-promote dp run1)
+      (is-true (invokedp delegate)))))
+
+(test crashing-delegate-does-not-cancel-the-other-delegates
+  (with-fixture state ()
+    (let* ((slow (make-instance 'slow-promoter))
+           (dp (make-instance 'delegating-promoter
+                              :delegates (list
+                                          (make-instance 'crashing-promoter)
+                                          slow))))
+      (cl-mock:with-mocks ()
+        (cl-mock:if-called 'trivial-backtrace:print-backtrace
+                           (lambda (e &rest args)
+                             (declare (ignore e args))))
+        (finishes
+          (maybe-promote dp run1))
+        (is-true (invokedp slow))))))
+
+(defclass logger-recording-promoter ()
+  ((logger :initform nil
+           :accessor logger)))
+
+(defmethod maybe-promote ((self logger-recording-promoter) run)
+  (setf (logger self) *current-logger*))
+
+(test delegates-see-the-promotion-log
+  "The master-promoter logs to *CURRENT-LOGGER*, which WITH-PROMOTION-LOG
+binds on the thread that calls the delegating promoter."
+  (with-fixture state ()
+    (let* ((delegate (make-instance 'logger-recording-promoter))
+           (dp (make-instance 'delegating-promoter
+                              :delegates (list delegate))))
+      (with-promotion-log (run1)
+        (maybe-promote dp run1))
+      (is (eql run1 (logger delegate))))))
 
 (Define-condition logged-error (error)
   ())

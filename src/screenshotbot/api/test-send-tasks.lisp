@@ -181,7 +181,7 @@
 
 (test start-promotion-thread-sends-tasks-exactly-once
   (with-fixture state ()
-    (let ((num-sends 0))
+    (let ((sent-runs nil))
       (cl-mock:with-mocks ()
         (cl-mock:if-called 'list-promoters
                            (lambda ()
@@ -191,7 +191,8 @@
                              (declare (ignore run args))))
         (cl-mock:if-called '%maybe-send-tasks
                            (lambda (run)
-                             (is (eql run2 run))
-                             (incf num-sends)))
+                             ;; This is called on the thread of the
+                             ;; delegate, where we can't use IS.
+                             (push run sent-runs)))
         (start-promotion-thread run2)
-        (is (eql 1 num-sends))))))
+        (is (equal (list run2) sent-runs))))))

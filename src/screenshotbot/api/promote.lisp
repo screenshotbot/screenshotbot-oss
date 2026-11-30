@@ -23,9 +23,14 @@
                 #:register-init-hook
                 #:*init-hooks*)
   (:import-from #:util/threading
+                #:*extras*
+                #:*propagated-symbols*
                 #:make-thread
                 #:with-extras
                 #:ignore-and-log-errors)
+  (:import-from #:nursery
+                #:start-soon
+                #:with-nursery)
   (:import-from #:util/misc
                 #:make-mp-hash-table)
   (:import-from #:util/logger
@@ -165,12 +170,27 @@
 
 
 (defmethod maybe-promote ((promoter delegating-promoter) run)
+  "Runs all the delegates in parallel, and returns once all of them are
+complete."
   (restart-case
-      (dolist (delegate (delegates promoter))
-        (format-log run :info "Delegating to promoter ~s" delegate)
-        (ignore-and-log-errors ()
-          (with-log-errors (run)
-            (maybe-promote delegate run))))
+      ;; A task only sees the dynamic bindings that we propagate here,
+      ;; none of the handlers or restarts of this thread.
+      (with-nursery (nursery :propagate (list* '*current-logger*
+                                               '*extras*
+                                               *propagated-symbols*))
+        (dolist (delegate (delegates promoter))
+          (let ((delegate delegate))
+            (start-soon
+             nursery
+             (lambda ()
+               (format-log run :info "Delegating to promoter ~s" delegate)
+               ;; We don't let an error escape to the nursery: that
+               ;; would cancel the nursery, and a failing delegate
+               ;; shouldn't stop the other delegates.
+               (ignore-and-log-errors ()
+                 (with-log-errors (run)
+                   (maybe-promote delegate run))))
+             :name (format nil "~a for ~a" delegate run)))))
     (dangerous-restart-all-promotions ()
       (maybe-promote promoter run))))
 
