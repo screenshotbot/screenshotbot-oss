@@ -483,7 +483,8 @@
                (:module "scim"
                 :components ((:file "test-dto")
                              (:file "test-filter")
-                             (:file "test-users")))
+                             (:file "test-users")
+                             (:file "test-settings")))
                (:module "auth-server"
                 :components ((:file "test-pkce")
                              (:file "test-scopes")

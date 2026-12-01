@@ -283,6 +283,21 @@ page or a redirect."
         (is (not (str:containsp "Recent Runs" html)))
         (is (not (str:containsp "API Keys" html)))))))
 
+(test recovery-menu-has-scim-when-its-allowed
+  (with-fixture anonymous ()
+    (let ((token (nth-value 1 (make-recovery-token company)))
+          (scim-url (format nil "/company/~a/scim" (oid company))))
+      (signals hex:redirected
+        (redeem-recovery-token token))
+      (authenticate)
+      (flet ((render ()
+               (markup:write-html
+                (left-side-bar :script-name (sso-page-url company)))))
+        (is (not (str:containsp scim-url (render))))
+        (gk:create :scim-allowed)
+        (gk:allow :scim-allowed company)
+        (is (str:containsp scim-url (render)))))))
+
 (def-fixture edit ()
   (cl-mock:with-mocks ()
     (cl-mock:if-called 'fetch-metadata-xml

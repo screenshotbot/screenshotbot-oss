@@ -166,7 +166,7 @@ SAML provider can log in as any email address."
       (session-recovery-token company)
     (when token
       <div class= "alert alert-warning small mx-3">
-        You're using a recovery token. It only gives access to the SSO and Team pages, until
+        You're using a recovery token. It only gives access to the SSO, SCIM and Team pages, until
         ,(local-time:format-rfc1123-timestring
           nil
           (local-time:universal-to-timestamp deadline)).
@@ -175,7 +175,7 @@ SAML provider can log in as any email address."
 (defmethod render-menu-items (installation
                               (vc recovery-viewer-context)
                               &key script-name &allow-other-keys)
-  "A recovery token only gives access to the Team and SSO pages, so
+  "A recovery token only gives access to the Team, SSO and SCIM pages, so
 that's all the menu has."
   <markup:merge-tag>
     <ul class="nav nav-pills flex-column mb-auto ps-3 pe-3">
@@ -189,6 +189,15 @@ that's all the menu has."
                      script-name=script-name >
         SSO
       </left-nav-item>
+
+      ,(let ((company (viewer-context-company vc)))
+         (when (gk:check :scim-allowed company)
+           ;; Same as RECOVERY-SCIM-PAGE-URL, which loads after this.
+           <left-nav-item href= (hex:make-url "/company/:oid/scim" :oid (oid company))
+                          image-class= "sync_alt"
+                          script-name=script-name >
+             SCIM
+           </left-nav-item>))
     </ul>
 
     <recovery-token-banner company= (viewer-context-company vc) />

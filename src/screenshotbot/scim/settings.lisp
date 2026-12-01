@@ -5,6 +5,7 @@
                 #:settings-template)
   (:import-from #:screenshotbot/scim/model
                 #:scim-configs-for-company
+                #:scim-config-company
                 #:scim-config-token
                 #:scim-config)
   (:import-from #:nibble
@@ -15,7 +16,21 @@
   (:import-from #:util/copying
                 #:copying)
   (:import-from #:screenshotbot/model/company
-                #:company-admin-p))
+                #:company
+                #:company-admin-p)
+  (:import-from #:screenshotbot/server
+                #:defhandler)
+  (:import-from #:screenshotbot/template
+                #:app-template)
+  (:import-from #:screenshotbot/login/common
+                #:with-login)
+  (:import-from #:auth/viewer-context
+                #:viewer-context-company
+                #:viewer-context-recovery-token
+                #:recovery-viewer-context)
+  (:import-from #:util/store/object-id
+                #:find-by-oid
+                #:oid))
 (in-package #:screenshotbot/scim/settings)
 
 (named-readtables:in-readtable markup:syntax)
@@ -27,63 +42,119 @@
              :handler (lambda ()
                         (scim-settings-page)))
 
-(defun scim-settings-page ()
+(defun settings-scim-page-url ()
+  "/settings/scim")
+
+(defun recovery-scim-page-url (company)
+  "The SCIM page for a recovery session. The recovery menu in
+saml/settings.lisp links here too."
+  (hex:make-url "/company/:oid/scim" :oid (oid company)))
+
+(defun company-recovery-viewer-context (company)
+  "The request's RECOVERY-VIEWER-CONTEXT, if it's for COMPANY."
+  (let ((vc (auth:viewer-context hunchentoot:*request*)))
+    (when (and (typep vc 'recovery-viewer-context)
+               (eql company (viewer-context-company vc)))
+      vc)))
+
+(defun scim-principal (company)
+  "Who is changing COMPANY's SCIM configuration: a company admin, or the
+recovery token from a recovery session. NIL if neither."
+  (let ((user (auth:current-user)))
+    (cond
+      (user
+       (when (company-admin-p company user)
+         user))
+      (t
+       (let ((vc (company-recovery-viewer-context company)))
+         (when vc
+           (viewer-context-recovery-token vc)))))))
+
+(defun check-principal! (company)
+  "Nibbles re-check access, since admin rights could have changed (or the
+recovery session expired) since the page was rendered."
+  (assert (gk:check :scim-allowed company))
+  (or (scim-principal company)
+      (error "You must be an admin to configure SCIM")))
+
+(defun scim-return-url (company)
   (cond
-   ((not (gk:check :scim-allowed (auth:current-company)))
+    ((auth:current-user)
+     (settings-scim-page-url))
+    (t
+     (recovery-scim-page-url company))))
+
+(defun scim-settings-page ()
+  (let ((company (auth:current-company)))
     <settings-template>
-      <div class="alert alert-warning">
-        <strong>SCIM is currently disabled.</strong>
-        Please <a href="/ticket/create">contact us</a> to enable SCIM for this organization
-      </div>
-    </settings-template>)
-   ((not (company-admin-p (auth:current-company)
-                          (auth:current-user)))
-    <settings-template>
-      <div class="alert alert-info">
-        You must be an organization Admin to update the SCIM configuration
-      </div>
-    </settings-template>)
+      <scim-config-card company=company />
+    </settings-template>))
+
+(defhandler (company-scim-page :uri "/company/:oid/scim") (oid)
+  "The SCIM page for a recovery session. Logged in users go to Settings."
+  (let ((company (find-by-oid oid)))
+    (check-type company company)
+    (cond
+      ((and (not (auth:current-user))
+            (company-recovery-viewer-context company))
+       <app-template title= "Screenshotbot: SCIM" >
+         <scim-config-card company=company />
+       </app-template>)
+      (t
+       (with-login ()
+         (hex:safe-redirect (settings-scim-page-url)))))))
+
+(markup:deftag scim-config-card (&key company)
+  (cond
+   ((not (gk:check :scim-allowed company))
+    <div class="alert alert-warning">
+      <strong>SCIM is currently disabled.</strong>
+      Please <a href="/ticket/create">contact us</a> to enable SCIM for this organization
+    </div>)
+   ((not (scim-principal company))
+    <div class="alert alert-info">
+      You must be an organization Admin to update the SCIM configuration
+    </div>)
    (t
-    <settings-template>
-      <div class="card">
-        <div class="card-header">
-          <h3>SCIM</h3>
-        </div>
-
-        <div class="card-body">
-          <h4>Bearer tokens</h4>
-
-          <table class="table border">
-            <thead>
-              <th>Token</th>
-              <th>Actions</th>
-            </thead>
-          ,@(loop for config in (fset:convert 'list (scim-configs-for-company (auth:current-company)))
-                  collect
-                  <tr>
-                    <td>
-                    Bearer ,(last-four (scim-config-token config))
-                    </td>
-                    <td>
-                      <form method="post" action=(copying (config) (nibble () (%delete-config config))) >
-                        <input type="submit" value="Delete" class="btn btn-danger" />
-                      </form>
-                    </td>
-                  </tr>)
-          </table>
-          <form method="post" action= (nibble () (%create-token-flow))>
-            <input type="submit" value="Create Token" class="btn btn-secondary"/>
-          </form>
-        </div>
-
-        <div class="card-footer">
-          <input type="submit" value="Save" class="btn btn-primary" />
-        </div>
+    <div class="card">
+      <div class="card-header">
+        <h3>SCIM</h3>
       </div>
-    </settings-template>)))
 
-(defun %create-token-flow ()
-  (let ((config (make-instance 'scim-config :company (auth:current-company))))
+      <div class="card-body">
+        <h4>Bearer tokens</h4>
+
+        <table class="table border">
+          <thead>
+            <th>Token</th>
+            <th>Actions</th>
+          </thead>
+        ,@(loop for config in (fset:convert 'list (scim-configs-for-company company))
+                collect
+                <tr>
+                  <td>
+                  Bearer ,(last-four (scim-config-token config))
+                  </td>
+                  <td>
+                    <form method="post" action=(copying (config) (nibble () (%delete-config config company))) >
+                      <input type="submit" value="Delete" class="btn btn-danger" />
+                    </form>
+                  </td>
+                </tr>)
+        </table>
+        <form method="post" action= (nibble () (%create-token-flow company))>
+          <input type="submit" value="Create Token" class="btn btn-secondary"/>
+        </form>
+      </div>
+
+      <div class="card-footer">
+        <input type="submit" value="Save" class="btn btn-primary" />
+      </div>
+    </div>)))
+
+(defun %create-token-flow (company)
+  (check-principal! company)
+  (let ((config (make-instance 'scim-config :company company)))
     (hex:safe-redirect
      (nibble ()
        <simple-card-page>
@@ -94,20 +165,26 @@
            <input type="text" disabled="disabled" value=(scim-config-token config) class="form-control" />
          </div>
          <div class="card-footer">
-           <a href="/settings/scim" class="btn btn-primary">Done</a>
+           <a href= (scim-return-url company) class="btn btn-primary">Done</a>
          </div>
        </simple-card-page>))))
 
-(defun go-home ()
-  (hex:safe-redirect "/settings/scim"))
+(defun go-home (company)
+  (hex:safe-redirect (scim-return-url company)))
 
-(defun %delete-config (config)
+(defun %delete-config (config company)
+  "COMPANY is captured when the page renders, since CONFIG might already
+be deleted (e.g. a double click)."
+  (check-principal! company)
   (confirmation-page
    :yes (nibble ()
-          (bknr.datastore:delete-object config)
-          (go-home))
+          (check-principal! company)
+          (unless (bknr.indices:object-destroyed-p config)
+            (assert (eql company (scim-config-company config)))
+            (bknr.datastore:delete-object config))
+          (go-home company))
    :no (nibble ()
-         (go-home))
+         (go-home company))
    "Delete this token? Any SCIM clients using this token will start failing."))
 
 (defun last-four (str)
