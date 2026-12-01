@@ -37,6 +37,7 @@
   (:import-from #:screenshotbot/audit-log
                 #:activity-log-actor)
   (:import-from #:screenshotbot/dashboard/audit-log
+                #:render-audit-logs
                 #:describe-audit-log)
   (:import-from #:screenshotbot/login/recovery-token
                 #:recovery-token))
@@ -125,6 +126,7 @@ recovery session expired) since the page was rendered."
       You must be an organization Admin to update the SCIM configuration
     </div>)
    (t
+    <markup:merge-tag>
     <div class="card">
       <div class="card-header">
         <h3>SCIM</h3>
@@ -159,11 +161,16 @@ recovery session expired) since the page was rendered."
       <div class="card-footer">
         <input type="submit" value="Save" class="btn btn-primary" />
       </div>
-    </div>)))
+    </div>
+    <render-audit-logs type= 'scim-token-audit-log
+                       company=company
+                       title= "Token changes" />
+    </markup:merge-tag>)))
 
 (defun %create-token-flow (company)
   (check-principal! company)
   (let ((config (make-instance 'scim-config :company company)))
+    (log-token-change config company :created)
     ;; :ONCE, so the token can't be read again later from the
     ;; browser's history: a nibble made in a recovery session has no
     ;; user, so anyone using this browser session could open it.
@@ -188,6 +195,13 @@ recovery session expired) since the page was rendered."
     </div>
   </simple-card-page>)
 
+(defun log-token-change (config company action)
+  (make-instance 'scim-token-audit-log
+                 :company company
+                 :actor (check-principal! company)
+                 :action action
+                 :token-suffix (str:substring -4 nil (scim-config-token config))))
+
 (defun go-home (company)
   (hex:safe-redirect (scim-return-url company)))
 
@@ -200,6 +214,7 @@ be deleted (e.g. a double click)."
           (check-principal! company)
           (unless (bknr.indices:object-destroyed-p config)
             (assert (eql company (scim-config-company config)))
+            (log-token-change config company :deleted)
             (bknr.datastore:delete-object config))
           (go-home company))
    :no (nibble ()

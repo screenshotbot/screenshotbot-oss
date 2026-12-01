@@ -36,6 +36,12 @@
                 #:recovery-viewer-context)
   (:import-from #:screenshotbot/scim/model
                 #:scim-token-audit-log)
+  (:import-from #:screenshotbot/audit-log
+                #:audit-logs-for-company
+                #:activity-log-actor)
+  (:import-from #:screenshotbot/scim/model
+                #:scim-token-audit-log-action
+                #:scim-config-token)
   (:import-from #:screenshotbot/dashboard/audit-log
                 #:describe-audit-log)
   (:import-from #:screenshotbot/model/user
@@ -172,3 +178,16 @@ page or a redirect."
                                :actor (make-user :email "admin@example.com")
                                :action :deleted
                                :token-suffix "1234"))))))
+
+(test token-changes-are-audit-logged
+  (with-fixture recovery ()
+    (use-recovery-viewer-context)
+    (signals hex:redirected
+      (%create-token-flow company))
+    (let* ((config (fset:arb (scim-configs-for-company company)))
+           (suffix (str:substring -4 nil (scim-config-token config))))
+      (destructuring-bind (log) (audit-logs-for-company company 'scim-token-audit-log)
+        (is (eql :created (scim-token-audit-log-action log)))
+        (is (eql recovery-token (activity-log-actor log))))
+      (is (str:containsp (format nil "SCIM token ********~a created by a recovery token" suffix)
+                         (render company))))))
