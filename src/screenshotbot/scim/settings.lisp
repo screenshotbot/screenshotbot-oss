@@ -6,6 +6,9 @@
   (:import-from #:screenshotbot/scim/model
                 #:scim-configs-for-company
                 #:scim-config-company
+                #:scim-token-audit-log
+                #:scim-token-audit-log-action
+                #:scim-token-audit-log-token-suffix
                 #:scim-config-token
                 #:scim-config)
   (:import-from #:nibble
@@ -30,7 +33,13 @@
                 #:recovery-viewer-context)
   (:import-from #:util/store/object-id
                 #:find-by-oid
-                #:oid))
+                #:oid)
+  (:import-from #:screenshotbot/audit-log
+                #:activity-log-actor)
+  (:import-from #:screenshotbot/dashboard/audit-log
+                #:describe-audit-log)
+  (:import-from #:screenshotbot/login/recovery-token
+                #:recovery-token))
 (in-package #:screenshotbot/scim/settings)
 
 (named-readtables:in-readtable markup:syntax)
@@ -200,3 +209,13 @@ be deleted (e.g. a double click)."
 (defun last-four (str)
   (format nil "********~a"
           (str:substring (- (length str) 4) nil str)))
+
+(defmethod describe-audit-log ((self scim-token-audit-log))
+  (format nil "SCIM token ********~a ~a by ~a"
+          (scim-token-audit-log-token-suffix self)
+          (string-downcase (scim-token-audit-log-action self))
+          (let ((actor (activity-log-actor self)))
+            (typecase actor
+              (recovery-token "a recovery token")
+              (null "unknown")
+              (t (auth:user-email actor))))))

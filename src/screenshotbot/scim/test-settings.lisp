@@ -33,7 +33,13 @@
   (:import-from #:screenshotbot/login/recovery-token
                 #:make-recovery-token)
   (:import-from #:auth/viewer-context
-                #:recovery-viewer-context))
+                #:recovery-viewer-context)
+  (:import-from #:screenshotbot/scim/model
+                #:scim-token-audit-log)
+  (:import-from #:screenshotbot/dashboard/audit-log
+                #:describe-audit-log)
+  (:import-from #:screenshotbot/model/user
+                #:make-user))
 (in-package :screenshotbot/scim/test-settings)
 
 (util/fiveam:def-suite)
@@ -149,3 +155,20 @@ page or a redirect."
     (let ((config (make-instance 'scim-config :company (make-instance 'company))))
       (signals error
         (show-new-token config company)))))
+
+(test describe-scim-token-audit-log
+  (with-fixture recovery ()
+    (is (equal "SCIM token ********1234 created by a recovery token"
+               (describe-audit-log
+                (make-instance 'scim-token-audit-log
+                               :company company
+                               :actor recovery-token
+                               :action :created
+                               :token-suffix "1234"))))
+    (is (equal "SCIM token ********1234 deleted by admin@example.com"
+               (describe-audit-log
+                (make-instance 'scim-token-audit-log
+                               :company company
+                               :actor (make-user :email "admin@example.com")
+                               :action :deleted
+                               :token-suffix "1234"))))))

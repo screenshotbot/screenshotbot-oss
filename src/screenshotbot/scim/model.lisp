@@ -27,7 +27,9 @@
   (:import-from #:core/api/model/api-key
                 #:generate-api-secret)
   (:import-from #:core/installation/installation
-                #:*installation*))
+                #:*installation*)
+  (:import-from #:screenshotbot/audit-log
+                #:user-activity-log))
 (in-package :screenshotbot/scim/model)
 
 (defindex +config-company-index+
@@ -49,6 +51,18 @@
            :reader scim-config-token))
   (:metaclass persistent-class)
   (:default-initargs :token (generate-api-secret)))
+
+(defclass scim-token-audit-log (user-activity-log)
+  ((%action :initarg :action
+            :reader scim-token-audit-log-action
+            :documentation "Either :CREATED or :DELETED.")
+   (%token-suffix :initarg :token-suffix
+                  :reader scim-token-audit-log-token-suffix
+                  :documentation "The last four characters of the token, as the SCIM
+settings page shows them. Never the whole token."))
+  (:metaclass persistent-class)
+  (:documentation "A SCIM token was created or deleted. The ACTOR is a user, or a
+RECOVERY-TOKEN for changes from a recovery session."))
 
 (defindex +user-company-index+
   'fset-set-index
