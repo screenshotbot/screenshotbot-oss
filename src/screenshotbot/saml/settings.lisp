@@ -252,7 +252,7 @@ recovery page for a recovery token, otherwise Settings."
       <div class= "mb-2">
         <label for= "token" class= "form-label">Recovery token</label>
         <div class= "text-muted">
-          Paste the token you got from Screenshotbot support. It only gives access to your SSO settings and your team's roles.
+          Paste the token you got from Screenshotbot support. It only gives access to your SSO and SCIM settings and your team's roles.
         </div>
         <input type= "password" id= "token" name= "token" class= "form-control" autocomplete= "off" />
       </div>

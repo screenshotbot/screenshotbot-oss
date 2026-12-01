@@ -155,19 +155,29 @@ recovery session expired) since the page was rendered."
 (defun %create-token-flow (company)
   (check-principal! company)
   (let ((config (make-instance 'scim-config :company company)))
+    ;; :ONCE, so the token can't be read again later from the
+    ;; browser's history: a nibble made in a recovery session has no
+    ;; user, so anyone using this browser session could open it.
     (hex:safe-redirect
-     (nibble ()
-       <simple-card-page>
-         <div class="mb-1">
-           <label for="token" class="form-label">
-             Your new SCIM token
-           </label>
-           <input type="text" disabled="disabled" value=(scim-config-token config) class="form-control" />
-         </div>
-         <div class="card-footer">
-           <a href= (scim-return-url company) class="btn btn-primary">Done</a>
-         </div>
-       </simple-card-page>))))
+     (nibble (:once t)
+       (show-new-token config company)))))
+
+(defun show-new-token (config company)
+  ;; Re-check, e.g. the recovery session might have expired.
+  (check-principal! company)
+  (assert (eql company (scim-config-company config)))
+  (setf (hunchentoot:header-out :cache-control) "no-store")
+  <simple-card-page>
+    <div class="mb-1">
+      <label for="token" class="form-label">
+        Your new SCIM token
+      </label>
+      <input type="text" disabled="disabled" value=(scim-config-token config) class="form-control" />
+    </div>
+    <div class="card-footer">
+      <a href= (scim-return-url company) class="btn btn-primary">Done</a>
+    </div>
+  </simple-card-page>)
 
 (defun go-home (company)
   (hex:safe-redirect (scim-return-url company)))

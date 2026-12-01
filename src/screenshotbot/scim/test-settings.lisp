@@ -14,6 +14,7 @@
                 #:scim-principal
                 #:scim-return-url
                 #:%create-token-flow
+                #:show-new-token
                 #:%delete-config)
   (:import-from #:screenshotbot/scim/model
                 #:scim-config
@@ -126,3 +127,25 @@ page or a redirect."
                          (markup:write-html (scim-settings-page))))
       (signals error
         (%create-token-flow company)))))
+
+(test new-token-page-shows-the-token-to-the-recovery-session
+  (with-fixture recovery ()
+    (use-recovery-viewer-context)
+    (let ((config (make-instance 'scim-config :company company :token "abcdefgh1234")))
+      (is (str:containsp "abcdefgh1234" (markup:write-html (show-new-token config company))))
+      (is (equal "no-store" (hunchentoot:header-out :cache-control))))))
+
+(test new-token-page-needs-access-when-its-opened
+  (with-fixture recovery ()
+    (let ((config (make-instance 'scim-config :company company :token "abcdefgh1234")))
+      ;; e.g. the recovery session expired, or someone else is using
+      ;; the browser
+      (signals error
+        (show-new-token config company)))))
+
+(test new-token-page-is-only-for-its-company
+  (with-fixture recovery ()
+    (use-recovery-viewer-context)
+    (let ((config (make-instance 'scim-config :company (make-instance 'company))))
+      (signals error
+        (show-new-token config company)))))
