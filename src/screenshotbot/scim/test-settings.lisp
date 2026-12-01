@@ -23,6 +23,7 @@
                 #:with-installation
                 #:with-test-user)
   (:import-from #:util/testing
+                #:screenshot-static-page
                 #:with-fake-request)
   (:import-from #:util/store/store
                 #:with-test-store)
@@ -191,3 +192,52 @@ page or a redirect."
         (is (eql recovery-token (activity-log-actor log))))
       (is (str:containsp (format nil "SCIM token ********~a created by a recovery token" suffix)
                          (render company))))))
+
+(def-fixture screenshot-state (&key (role 'roles:admin) (enabled t))
+  (with-test-store ()
+    (with-test-user (:user user :company company :logged-in-p t)
+      (setf (roles:user-role company user) role)
+      (gk:create :scim-allowed)
+      (when enabled
+        (gk:allow :scim-allowed company))
+      (&body))))
+
+(test screenshot-settings-page
+  (with-fixture screenshot-state ()
+    ;; Fixed tokens, so the screenshot doesn't change
+    (make-instance 'scim-config :company company :token "token-aaaaaaaa1234")
+    (make-instance 'scim-config :company company :token "token-bbbbbbbb5678")
+    (screenshot-static-page
+     :screenshotbot
+     "scim-settings-page"
+     (scim-settings-page))))
+
+(test screenshot-settings-page-without-tokens
+  (with-fixture screenshot-state ()
+    (screenshot-static-page
+     :screenshotbot
+     "scim-settings-page-without-tokens"
+     (scim-settings-page))))
+
+(test screenshot-settings-page-for-non-admins
+  (with-fixture screenshot-state (:role 'roles:standard-member)
+    (screenshot-static-page
+     :screenshotbot
+     "scim-settings-page-for-non-admins"
+     (scim-settings-page))))
+
+(test screenshot-settings-page-when-disabled
+  (with-fixture screenshot-state (:enabled nil)
+    (screenshot-static-page
+     :screenshotbot
+     "scim-settings-page-when-disabled"
+     (scim-settings-page))))
+
+(test screenshot-recovery-page
+  (with-fixture recovery ()
+    (use-recovery-viewer-context)
+    (make-instance 'scim-config :company company :token "token-aaaaaaaa1234")
+    (screenshot-static-page
+     :screenshotbot
+     "scim-recovery-page"
+     (company-scim-page :oid (oid company)))))
