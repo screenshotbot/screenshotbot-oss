@@ -82,7 +82,7 @@ page or a redirect."
     (use-recovery-viewer-context)
     (make-instance 'scim-config :company company :token "abcdefgh1234")
     (let ((html (render company)))
-      (is (str:containsp "Bearer tokens" html))
+      (is (str:containsp "Create a SCIM token" html))
       (is (str:containsp "********1234" html))
       (is (not (str:containsp "abcdefgh" html))))))
 
@@ -93,7 +93,7 @@ page or a redirect."
       (use-recovery-viewer-context :company other)
       (is (eql nil (scim-principal company)))
       ;; Not logged in, so this is the login page, not the SCIM page
-      (is (not (str:containsp "Bearer tokens" (or (render company) "")))))))
+      (is (not (str:containsp "Create a SCIM token" (or (render company) "")))))))
 
 (test recovery-session-without-the-gatekeeper
   (with-fixture recovery (:enabled nil)
@@ -125,7 +125,7 @@ page or a redirect."
       (setf (roles:user-role company user) 'roles:admin)
       (gk:create :scim-allowed)
       (gk:allow :scim-allowed company)
-      (is (str:containsp "Bearer tokens" (markup:write-html (scim-settings-page))))
+      (is (str:containsp "Create a SCIM token" (markup:write-html (scim-settings-page))))
       (is (equal "/settings/scim" (scim-return-url company)))
       (signals hex:redirected
         (company-scim-page :oid (oid company))))))
@@ -241,3 +241,11 @@ page or a redirect."
      :screenshotbot
      "scim-recovery-page"
      (company-scim-page :oid (oid company)))))
+
+(test settings-page-shows-the-idp-settings
+  (with-fixture recovery ()
+    (use-recovery-viewer-context)
+    (let ((html (render company)))
+      (is (str:containsp "/scim/v2" html))
+      (is (str:containsp "userName" html))
+      (is (str:containsp "documentation/single-sign-on/scim" html)))))
