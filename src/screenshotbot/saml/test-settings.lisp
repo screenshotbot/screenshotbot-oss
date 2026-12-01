@@ -862,6 +862,14 @@ page or a redirect."
         (redeem-recovery-token token))
       (is (equal (sso-page-url company) (sso-return-url company))))))
 
+(test saml-rows-can-copy-the-signin-link-even-when-not-the-default
+  (with-fixture state ()
+    (with-fixture edit ()
+      (let ((html (markup:write-html
+                   (company-sso-page :oid (oid company)))))
+        (is (str:containsp "Copy sign-in link" html))
+        (is (str:containsp (format nil "data-url=\"/saml/~a/login\"" (oid saml)) html))))))
+
 (test oidc-rows-have-a-delete-button
   (with-fixture state ()
     (make-oidc-provider company)

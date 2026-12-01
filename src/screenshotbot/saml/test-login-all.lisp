@@ -10,6 +10,7 @@
   (:import-from #:screenshotbot/saml/login-all
                 #:login-all-page
                 #:oidc-login
+                #:provider-signin-url
                 #:login-with-provider-url)
   (:import-from #:screenshotbot/login/saml
                 #:saml-auth-provider)
@@ -108,6 +109,22 @@
                  (login-with-provider-url oidc "/channels")))
       (is (equal (format nil "/oidc/~a/login" (oid oidc))
                  (login-with-provider-url oidc nil))))))
+
+(test provider-signin-url-works-for-providers-that-arent-the-default
+  (with-fixture state ()
+    (let ((saml (make-saml company :defaultp nil))
+          (oidc (make-oidc company)))
+      (is (equal (format nil "/saml/~a/login" (oid saml))
+                 (provider-signin-url saml)))
+      (is (equal (format nil "/oidc/~a/login" (oid oidc))
+                 (provider-signin-url oidc))))))
+
+(test no-oidc-signin-url-on-multi-org-installations
+  (with-fixture state (:multi-org t)
+    (let ((company (make-instance 'company)))
+      ;; OIDC-LOGIN would 404, but the SAML login works anywhere
+      (is (eql nil (provider-signin-url (make-oidc company))))
+      (is (stringp (provider-signin-url (make-saml company)))))))
 
 (test needs-the-gatekeeper
   (with-fixture state (:enabled nil)

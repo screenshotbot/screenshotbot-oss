@@ -31,7 +31,8 @@
                 #:find-by-oid
                 #:oid)
   (:export
-   #:login-all-url))
+   #:login-all-url
+   #:provider-signin-url))
 (in-package :screenshotbot/saml/login-all)
 
 (named-readtables:in-readtable markup:syntax)
@@ -60,6 +61,17 @@ multi-org installation it would list every company's IdPs."
      (quri:make-uri :path (format nil path (oid provider))
                     :query (when redirect
                              `(("redirect" . ,redirect)))))))
+
+(defun provider-signin-url (provider)
+  "A link that signs in with PROVIDER even if it isn't the default, for
+admins to share. NIL if there's no such link: OIDC-LOGIN only works on
+single-company installations."
+  (typecase provider
+    (default-oidc-provider
+     (when (login-company)
+       (login-with-provider-url provider nil)))
+    (t
+     (login-with-provider-url provider nil))))
 
 (defhandler (oidc-login :uri "/oidc/:oid/login") (oid redirect)
   "Sign in with any OIDC connection, not just the default one. The OIDC

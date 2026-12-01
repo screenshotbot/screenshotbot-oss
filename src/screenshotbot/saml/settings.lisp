@@ -92,6 +92,7 @@
                 #:oidc
                 #:discover)
   (:import-from #:screenshotbot/saml/login-all
+                #:provider-signin-url
                 #:login-all-url)
   (:import-from #:core/ui/mdi
                 #:mdi))
@@ -337,6 +338,7 @@ recovery page for a recovery token, otherwise Settings."
                     <activation-button saml=saml />
                     <action-item icon= "edit" label= "Edit"
                                  href= (nibble () (edit-sso-form saml)) />
+                    <copy-signin-link-item provider=saml />
                     <li><hr class= "dropdown-divider" /></li>
                     <delete-button saml=saml />
                   </actions-menu>
@@ -358,6 +360,7 @@ recovery page for a recovery token, otherwise Settings."
                                  href= (unless (activep oidc)
                                          (nibble () (edit-oidc-form oidc)))
                                  reason= "The default connection can't be changed" />
+                    <copy-signin-link-item provider=oidc />
                     <li><hr class= "dropdown-divider" /></li>
                     <oidc-delete-button oidc=oidc />
                   </actions-menu>
@@ -397,6 +400,17 @@ show."
              ,(when reason
                 <div class= "small text-wrap" style= "max-width: 16rem" >,(progn reason)</div>)
            </span>)
+    </li>))
+
+(markup:deftag copy-signin-link-item (&key provider)
+  "Copies a link that signs in with PROVIDER, even when it isn't the
+default. The browser makes it absolute, so this doesn't need a request."
+  (alexandria:when-let ((url (provider-signin-url provider)))
+    <li>
+      <button type= "button" class= "dropdown-item" data-url=url
+              onclick= "navigator.clipboard.writeText(new URL(this.dataset.url, location.href).href)" >
+        <mdi name= "content_copy" class= "align-middle me-2" />Copy sign-in link
+      </button>
     </li>))
 
 (markup:deftag test-result (&key result)
