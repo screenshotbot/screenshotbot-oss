@@ -61,6 +61,7 @@
                 #:start-oidc-test-login
                 #:edit-oidc-form
                 #:%activate-oidc
+                #:safe-fetch-metadata-xml
                 #:%activate
                 #:sso-settings-page
                 #:sso-return-url
@@ -988,3 +989,20 @@ an OIDC connection that was never tested."
      :screenshotbot
      "sso-settings-page-for-non-admins"
      (sso-settings-page))))
+
+(test safe-fetch-metadata-xml-returns-nil-on-errors
+  (cl-mock:with-mocks ()
+    (cl-mock:if-called 'fetch-metadata-xml
+                       (lambda (url)
+                         (declare (ignore url))
+                         (error "connection failed")))
+    (is (null (safe-fetch-metadata-xml "https://example.com/metadata")))))
+
+(test safe-fetch-metadata-xml-happy-path
+  (cl-mock:with-mocks ()
+    (cl-mock:if-called 'fetch-metadata-xml
+                       (lambda (url)
+                         (declare (ignore url))
+                         "<xml />"))
+    (is (equal "<xml />"
+               (safe-fetch-metadata-xml "https://example.com/metadata")))))

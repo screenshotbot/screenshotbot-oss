@@ -681,6 +681,17 @@ functions the login flow uses, so they can't drift apart."
       </div>
     </simple-card-page>))
 
+(defun safe-fetch-metadata-xml (url)
+  "Fetch the IdP metadata, or return NIL if that fails. The form only
+tells the user that the fetch failed, so we log the actual error to be
+able to debug it."
+  (handler-case
+      (fetch-metadata-xml url)
+    (error (e)
+      (log:warn "Could not fetch SAML metadata from ~a: ~a: ~a"
+                url (type-of e) e)
+      nil)))
+
 (defun submit-sso-form (company &key saml name idp-metadata)
   (check-principal! company)
   (when saml
@@ -712,7 +723,7 @@ functions the login flow uses, so they can't drift apart."
      "Invalid URI")
     (check
      :idp-metadata
-     (ignore-errors (fetch-metadata-xml idp-metadata))
+     (safe-fetch-metadata-xml idp-metadata)
      "Could not fetch metadata URL, if this is behind an internal network please contact support@screenshotbot.io to help set it up")))
 
 (auto-restart:with-auto-restart ()
