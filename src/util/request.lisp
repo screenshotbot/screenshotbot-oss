@@ -8,6 +8,10 @@
   (:export
    #:http-request
    #:http-success-response?
+   #:response
+   #:make-response
+   #:response-headers
+   #:response-header
    #:engine
    #:proxy-engine
    #:request-error
@@ -18,6 +22,26 @@
 
 (defun http-success-response? (response-code)
   (<= 200 response-code 204))
+
+(defclass response ()
+  ((headers :initarg :headers
+            :initform nil
+            :reader response-headers
+            :documentation "The response headers as an alist, with keyword keys."))
+  (:documentation "The response object returned as the third value of HTTP-REQUEST."))
+
+(defun make-response (&key headers)
+  (make-instance 'response :headers headers))
+
+(defmethod print-object ((self response) stream)
+  (print-unreadable-object (self stream :type t :identity t)
+    (format stream "~s" (response-headers self))))
+
+(defun response-header (response name)
+  "Get the value of the header NAME (a keyword or string, case-insensitive)
+from RESPONSE."
+  (cdr (assoc name (response-headers response)
+              :test #'string-equal)))
 
 (defun fix-bad-chars (url)
   (cond
@@ -151,8 +175,7 @@ use stream pools.")
 
 
 (defmethod http-request-impl ((engine core-engine)
-                              url &rest args &key headers-as-hash-table
-                                               want-string
+                              url &rest args &key want-string
                                                ensure-success
                                                additional-headers
                                                accept-gzip
@@ -166,8 +189,7 @@ not specified."
   (let* ((old-body-format-function drakma:*body-format-function*)
          (drakma:*body-format-function* old-body-format-function))
     (let* ((url (fix-bad-chars url))
-           (args (a:remove-from-plist args :headers-as-hash-table
-                                      :accept-gzip
+           (args (a:remove-from-plist args :accept-gzip
                                            :ensure-success
                                       :want-string
                                            #+ccl :connection-timeout
@@ -216,23 +238,13 @@ not specified."
             (values
              res
              status
-             (cond
-               (headers-as-hash-table
-                (make-header-hash-table headers))
-               (t
-                headers)))))))))
+             (make-response :headers headers))))))))
 
 (defun http-request (url &rest args &key (engine *engine*) &allow-other-keys)
   (apply #'http-request-impl
          engine
          url
          (a:remove-from-plist args :engine)))
-
-(defun make-header-hash-table (headers)
-  (let ((ret (make-hash-table :test #'equal)))
-    (loop for (key . value) in headers
-          do (setf (gethash (string-downcase key) ret) value))
-    ret))
 
 (defclass proxy-engine ()
   ((proxy :initarg :proxy

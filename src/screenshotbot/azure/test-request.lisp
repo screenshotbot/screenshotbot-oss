@@ -9,6 +9,7 @@
   (:use #:cl
         #:fiveam)
   (:import-from #:util/request
+                #:make-response
                 #:*engine*
                 #:http-request-impl)
   (:import-from #:screenshotbot/azure/request
@@ -48,8 +49,8 @@
 (defclass 401-engine ()
   ())
 
-(defvar *request-callback* (lambda (url &key &allow-other-keys)
-                             (values "" 401 nil)))
+(defparameter *request-callback* (lambda (url &key &allow-other-keys)
+                             (values "" 401 (make-response))))
 
 (defmethod http-request-impl ((self 401-engine)
                               url &rest args &key &allow-other-keys)
@@ -65,7 +66,7 @@
 
 (test push-remote-check-impl-happy-path
   (let ((*request-callback* (lambda (url &key &allow-other-keys)
-                    (values "{}" 200 nil))))
+                    (values "{}" 200 (make-response)))))
     (with-fixture state ()
       (finishes
        (push-remote-check-impl
@@ -81,7 +82,7 @@
 
 (test push-remote-check-impl-with-new-azure-commit-status
   (let ((*request-callback* (lambda (url &key &allow-other-keys)
-                              (values "{}" 200 nil))))
+                              (values "{}" 200 (make-response)))))
     (with-fixture state ()
       (gk:allow :azure-commit-status company)
       (finishes

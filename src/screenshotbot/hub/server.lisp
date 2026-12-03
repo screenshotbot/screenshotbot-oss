@@ -62,7 +62,7 @@
                                       (content (error "provide content"))
                                       (content-type (error "provide-content-type")))
     (log:info "Relaying request for ~a" script-name)
-    (multiple-value-bind (data ret headers)
+    (multiple-value-bind (data ret response)
         (util/request:http-request
          (format nil "http://localhost:4444~a"
                  script-name)
@@ -72,7 +72,7 @@
          :read-timeout 45
          :content content)
       (when (eql ret 500)
-        (error "Got bad response code for remote hub: ~a ~S" data headers))
+        (error "Got bad response code for remote hub: ~a ~S" data response))
       (setf (hunchentoot:return-code*) ret)
-      (setf (hunchentoot:content-type*) (a:assoc-value headers :content-type))
+      (setf (hunchentoot:content-type*) (util/request:response-header response :content-type))
       data)))

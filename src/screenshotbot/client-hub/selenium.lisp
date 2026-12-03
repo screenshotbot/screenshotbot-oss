@@ -105,7 +105,7 @@
     (let* ((session (find-session hub session-id))
            (instance (session-instance session)))
       (touch-session session)
-      (multiple-value-bind (data ret headers)
+      (multiple-value-bind (data ret response)
           (http-request-via instance
                             url
                             :method method
@@ -114,7 +114,7 @@
                             :content-type content-type)
         ;;(assert (not (eql ret 500)))
         (setf (hunchentoot:return-code*) ret)
-        (setf (hunchentoot:content-type*) (a:assoc-value headers :content-type))
+        (setf (hunchentoot:content-type*) (util/request:response-header response :content-type))
         (log:info "Relaying back response: ~a" (str:shorten 80 data))
 
         (maybe-delete-session hub session rest-script method)
@@ -151,7 +151,7 @@
   (defun process-vagrant-instance (hub instance arguments)
     (ssh-run instance "xvfb-run ./geckodriver -vv --binary firefox/firefox < /dev/null > geckodriver_output 2>&1 &")
     (wait-for-driver-ready instance "http://localhost:4444")
-    (multiple-value-bind (resp ret headers)
+    (multiple-value-bind (resp ret response)
         (http-request-via instance
                           "http://localhost:4444/session"
                           :method :post
@@ -161,7 +161,7 @@
       (assert (not (eql ret 500)))
       (log:info "Got response: ~a" resp)
       (setf (hunchentoot:return-code*) ret)
-      (setf (hunchentoot:content-type*) (a:assoc-value headers :content-type))
+      (setf (hunchentoot:content-type*) (util/request:response-header response :content-type))
 
       (let* ((resp (json:decode-json-from-string resp))
              (session-id (a:assoc-value (a:assoc-value resp :value) :session-id)))

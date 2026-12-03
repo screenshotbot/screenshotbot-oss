@@ -8,6 +8,8 @@
 (defpackage :screenshotbot/replay/test-core
   (:use #:cl
         #:fiveam)
+  (:import-from #:util/request
+                #:make-response)
   (:import-from #:screenshotbot/replay/core
                 #:validate-url
                 #:*fetch-sleep-time*
@@ -24,7 +26,6 @@
                 #:root-urls
                 #:root-assets
                 #:remove-unwanted-headers
-                #:+empty-headers+
                 #:%lru-cache
                 #:*cache*
                 #:fix-malformed-url
@@ -175,7 +176,7 @@ background: url(   shttps://google.com?f=1   )
                            (flexi-streams:make-in-memory-input-stream
                             #())
                            200
-                           +empty-headers+)))
+                           (make-response))))
 
      (let* ((snapshot (make-instance 'snapshot :tmpdir tmpdir))
             (rand (random 10000000000))
@@ -206,7 +207,7 @@ background: url(   shttps://google.com?f=1   )
                             (flexi-streams:string-to-octets
                              "<html><body></body></html>"))
                            200
-                           +empty-headers+)))
+                           (make-response))))
 
      (let ((snapshot (make-instance 'snapshot :tmpdir tmpdir)))
        ;; Just verifying that on Windows, we don't keep any stale file descriptors around
@@ -228,7 +229,7 @@ background: url(   shttps://google.com?f=1   )
                             (flexi-streams:string-to-octets
                              "<html><body></body></html>"))
                            200
-                           +empty-headers+)))
+                           (make-response))))
      (let ((snapshot (make-instance 'snapshot :tmpdir tmpdir)))
        (load-url-into context snapshot (quri:uri "https://screenshotbot.io/") tmpdir)
        (assert-that (assets snapshot)
@@ -263,7 +264,7 @@ background: url(   shttps://google.com?f=1   )
                             (flexi-streams:string-to-octets
                              "<html><body></body></html>"))
                            200
-                           `(("x-foobar" . 1)))))
+                           (make-response :headers `(("x-foobar" . 1))))))
 
      (let ((snapshot (make-instance 'snapshot :tmpdir tmpdir)))
        ;; Just verifying that on Windows, we don't keep any stale file descriptors around
@@ -289,7 +290,7 @@ background: url(   shttps://google.com?f=1   )
                             (flexi-streams:string-to-octets
                              "<html><body></body></html>"))
                            200
-                           +empty-headers+)))
+                           (make-response))))
 
      (let ((snapshot (make-instance 'snapshot :tmpdir tmpdir)))
        (finishes (load-url-into context snapshot (quri:uri "https://screenshotbot.io/") tmpdir))
@@ -306,7 +307,7 @@ background: url(   shttps://google.com?f=1   )
                             (flexi-streams:string-to-octets
                              "<html><body></body></html>"))
                            200
-                           +empty-headers+)))
+                           (make-response))))
 
      (let ((snapshot (make-instance 'snapshot :tmpdir tmpdir)))
        (finishes (load-url-into context snapshot (quri:uri "https://screenshotbot.io/deadbeaf/") tmpdir :actual-url "foobar-1"))
@@ -324,7 +325,7 @@ background: url(   shttps://google.com?f=1   )
                             (flexi-streams:string-to-octets
                              "<html><body></body></html>"))
                            200
-                           +empty-headers+)))
+                           (make-response))))
 
      (let ((snapshot (make-instance 'snapshot :tmpdir tmpdir)))
        (load-url-into context snapshot (quri:uri "https://screenshotbot.io/") tmpdir))
@@ -356,7 +357,7 @@ background: url(   shttps://google.com?f=1   )
                              "<html><body>©</body></html>"
                              :external-format :utf-8))
                            200
-                           `((:content-type . "text/html; charset=utf-8")))))
+                           (make-response :headers `((:content-type . "text/html; charset=utf-8"))))))
 
      (with-open-stream (content (http-get "https://example.com" :force-string t
                                                                 :force-binary nil))
@@ -377,7 +378,7 @@ background: url(   shttps://google.com?f=1   )
                              "<html><body>foo</body></html>"
                              :external-format :utf-8))
                            200
-                           `((:content-type . "text/html; charset=utf-8")))))
+                           (make-response :headers `((:content-type . "text/html; charset=utf-8"))))))
 
      (with-open-stream (content (http-get "https://example.com" :force-string t
                                                                 :force-binary nil))
@@ -561,7 +562,7 @@ background: url(   shttps://google.com?f=1   )
                             "fake-image"
                             :external-format :utf-8))
                           200
-                          `((:content-type . "image/png")))))
+                          (make-response :headers `((:content-type . "image/png"))))))
     (let ((html (plump:parse "<html><body><div style=\"background-image:url(/assets/img/img_ynab_most_important_money_video.a35777e6.png);\" >hello</div></body></html>")))
       (process-node (make-instance 'context)
                     html
@@ -584,7 +585,7 @@ background: url(   shttps://google.com?f=1   )
                             "fake-image"
                             :external-format :utf-8))
                           200
-                          `((:content-type . "image/png")))))
+                          (make-response :headers `((:content-type . "image/png"))))))
     (let ((html (plump:parse "<html><body><div style=\"background-image:url(/assets/img/img_ynab_most_important_money_video.a35777e6.png);\" >hello</div></body></html>")))
       (process-node (make-instance 'context)
                     html

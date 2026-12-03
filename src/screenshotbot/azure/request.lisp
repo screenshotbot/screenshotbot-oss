@@ -9,6 +9,8 @@
   (:import-from #:util/json-mop
                 #:ext-json-serializable-class)
   (:import-from #:util/request
+                #:response-headers
+                #:response-header
                 #:http-request)
   (:import-from #:screenshotbot/audit-log
                 #:with-audit-log)
@@ -92,7 +94,7 @@
                 (project azure)
                 url)))
     (log:info "Sending body: ~a to ~a" content url)
-    (multiple-value-bind (response code headers)
+    (multiple-value-bind (body code response)
        (http-request
         url
         :content content
@@ -102,21 +104,22 @@
         :parameters parameters
         :method method
         :want-string t)
-      (cond
-        ((eql 401 code)
-         (error 'azure-unauthorized-error
-                :headers headers))
-        ((<= 400 code 510)
-         (error 'azure-error
-                :headers headers
-                :format-control "Azure returned code ~a with body ~a"
-                :format-arguments (list code response)))
-        ((str:containsp "text/html" (assoc-value headers :content-type))
-         (error 'azure-error
-                :headers headers
-                :format-control "API returned HTML, not JSON. This is likely because the Personal Access Token is incorrect."))
-        (t
-         (json-mop:json-to-clos response response-type))))))
+      (let ((headers (response-headers response)))
+        (cond
+          ((eql 401 code)
+           (error 'azure-unauthorized-error
+                  :headers headers))
+          ((<= 400 code 510)
+           (error 'azure-error
+                  :headers headers
+                  :format-control "Azure returned code ~a with body ~a"
+                  :format-arguments (list code body)))
+          ((str:containsp "text/html" (response-header response :content-type))
+           (error 'azure-error
+                  :headers headers
+                  :format-control "API returned HTML, not JSON. This is likely because the Personal Access Token is incorrect."))
+          (t
+           (json-mop:json-to-clos body response-type)))))))
 
 (defmethod create-pull-request-status (azure status
                                        &key repository-id

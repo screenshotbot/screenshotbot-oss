@@ -23,6 +23,7 @@
   (:import-from #:fiveam-matchers/core
                 #:assert-that)
   (:import-from #:util/request
+                #:make-response
                 #:http-request)
   (:import-from #:oidc/oidc
                 #:oauth-access-token))
@@ -73,7 +74,7 @@
   (with-fixture state ()
     (cl-mock:if-called 'http-request
                        (lambda (url &key additional-headers ensure-success force-binary)
-                         (values #(65 66 67) 200 `((:content-type . "image/png")))))
+                         (values #(65 66 67) 200 (make-response :headers `((:content-type . "image/png"))))))
     (download-avatar 'user-1
                      :token (make-instance 'oauth-access-token
                                            :access-token "foo")
@@ -83,7 +84,7 @@
   (With-fixture state ()
     (cl-mock:if-called 'http-request
                        (lambda (url &key additional-headers ensure-success force-binary)
-                         (values #(65 66 67) 403 `((:content-type . "image/png")))))
+                         (values #(65 66 67) 403 (make-response :headers `((:content-type . "image/png"))))))
     (signals simple-error
      (download-avatar 'user-1
                       :token (make-instance 'oauth-access-token
@@ -94,7 +95,7 @@
   (With-fixture state ()
     (cl-mock:if-called 'http-request
                        (lambda (url &key additional-headers ensure-success force-binary)
-                         (values #(65 66 67) 404 `((:content-type . "image/png")))))
+                         (values #(65 66 67) 404 (make-response :headers `((:content-type . "image/png"))))))
     (finishes
       (download-avatar 'user-1
                        :token (make-instance 'oauth-access-token

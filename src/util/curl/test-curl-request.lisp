@@ -9,6 +9,7 @@
         #:fiveam)
   (:import-from #:util/request
                 #:http-request
+                #:response-header
                 #:connection-error
                 #:timeout-error)
   (:import-from #:util/curl/curl-request
@@ -139,12 +140,12 @@
 
 (test simple-text-request
   (with-fixture state ()
-    (multiple-value-bind (body code headers)
+    (multiple-value-bind (body code response)
         (req (url "/text"))
       (is (equal "hello world ☃" body))
       (is (eql 200 code))
       (is (equal "text/plain; charset=utf-8"
-                 (a:assoc-value headers :content-type))))))
+                 (response-header response :content-type))))))
 
 (test returns-the-same-values-as-drakma
   (with-fixture state ()
@@ -162,27 +163,27 @@
 (test binary-request
   (with-fixture state ()
     (setf *body* (read-file-seq "test-file.txt"))
-    (multiple-value-bind (content code headers)
+    (multiple-value-bind (content code response)
         (req (url "/dummy-content")
              :force-binary t)
       (is (eql 200 code))
       (is (equalp (read-file-seq "test-file.txt") content))
       (is (typep content '(vector (unsigned-byte 8))))
-      (is (equal "12" (a:assoc-value headers :content-length))))))
+      (is (equal "12" (response-header response :content-length))))))
 
 (test decoding-gzip
   (with-fixture state ()
     (setf *gzip* t)
     (setf *body* (read-file-seq "test-file-compressed.txt.gz"))
-    (multiple-value-bind (content code headers)
+    (multiple-value-bind (content code response)
         (req (url "/dummy-content")
              :accept-gzip t
              :decode-content t
              :force-binary t)
       (is (eql 200 code))
       (is (equalp (read-file-seq "test-file.txt") content))
-      (is (equal "gzip" (a:assoc-value headers :content-encoding)))
-      (is (equal "32" (a:assoc-value headers :content-length))))))
+      (is (equal "gzip" (response-header response :content-encoding)))
+      (is (equal "32" (response-header response :content-length))))))
 
 (test if-content-encoding-is-not-set-we-still-decode
   (with-fixture state ()
@@ -301,12 +302,12 @@
                  (a:assoc-value res :authorization)))
       (is (equal "custom-value" (a:assoc-value res :x-custom))))))
 
-(test headers-as-hash-table
+(test response-header
   (with-fixture state ()
-    (multiple-value-bind (body code headers)
-        (req (url "/text") :headers-as-hash-table t)
+    (multiple-value-bind (body code response)
+        (req (url "/text"))
       (declare (ignore body code))
-      (is (equal "text/plain; charset=utf-8" (gethash "content-type" headers))))))
+      (is (equal "text/plain; charset=utf-8" (response-header response "content-type"))))))
 
 (test follows-redirects
   (with-fixture state ()
@@ -317,11 +318,11 @@
 
 (test redirect-nil-returns-the-redirect
   (with-fixture state ()
-    (multiple-value-bind (body code headers)
+    (multiple-value-bind (body code response)
         (req (url "/redirect") :redirect nil)
       (declare (ignore body))
       (is (eql 302 code))
-      (is (str:ends-with-p "/text" (a:assoc-value headers :location))))))
+      (is (str:ends-with-p "/text" (response-header response :location))))))
 
 (test non-success-response
   (with-fixture state ()
@@ -334,10 +335,10 @@
 
 (test want-stream
   (with-fixture state ()
-    (multiple-value-bind (stream code headers)
+    (multiple-value-bind (stream code response)
         (req (url "/large") :want-stream t)
       (is (eql 200 code))
-      (is (equal "text/plain; charset=utf-8" (a:assoc-value headers :content-type)))
+      (is (equal "text/plain; charset=utf-8" (response-header response :content-type)))
       (with-open-stream (stream stream)
         (is (equal "line 0" (read-line stream)))
         (is (equal "line 1" (read-line stream)))

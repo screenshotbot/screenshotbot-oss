@@ -17,6 +17,7 @@
   (:import-from #:util/health-check
                 #:def-health-check)
   (:import-from #:util/request
+                #:response-header
                 #:http-request)
   (:local-nicknames (#:git #:screenshotbot/sdk/git)))
 (in-package :screenshotbot/sdk/git-pack)
@@ -532,8 +533,8 @@ commit SHAs to commit bodies (as octets)."
       #+nil
       (close-upload-pack upload-pack))))
 
-(defun assert-content-type (http-headers expected-content-type)
-  (let ((content-type (assoc-value http-headers :content-type)))
+(defun assert-content-type (response expected-content-type)
+  (let ((content-type (response-header response :content-type)))
     (unless (equal expected-content-type content-type)
       (error "Got bad content-type: ~a" content-type))))
 
@@ -594,13 +595,13 @@ commit SHAs to commit bodies (as octets)."
                              wants
                              (haves nil)
                              (parse-parents nil))
-    (multiple-value-bind (stream code http-headers)
+    (multiple-value-bind (stream code response)
         (git-http-request
          p
          "info/refs?service=git-upload-pack"
          :method :get)
       (declare (ignore code))
-      (assert-content-type http-headers "application/x-git-upload-pack-advertisement")
+      (assert-content-type response "application/x-git-upload-pack-advertisement")
       (setf (%stream p) stream)
       (let ((service-headers (read-headers p)))
         ;; This is typically a single line header ... but I'm mostly
@@ -624,13 +625,13 @@ commit SHAs to commit bodies (as octets)."
                 haves :depth depth :filter-blobs filter-blobs :filter filter :features features
                       :http? t)
                (let ((bytes (flex:get-output-stream-sequence body-builder)))
-                (multiple-value-bind (stream code http-headers)
+                (multiple-value-bind (stream code response)
                     (git-http-request p
                                       "git-upload-pack"
                                       :content-type "application/x-git-upload-pack-request"
                                       :method :post
                                       :content bytes)
-                  (assert-content-type http-headers "application/x-git-upload-pack-result")
+                  (assert-content-type response "application/x-git-upload-pack-result")
                   (setf (%stream p) stream)
                   (when depth
                     (read-shallow-lines p))

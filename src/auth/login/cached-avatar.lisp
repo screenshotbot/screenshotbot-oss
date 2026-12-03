@@ -19,6 +19,7 @@
                 #:make-thread)
   (:import-from #:util/request
                 #:http-success-response?
+                #:response-headers
                 #:http-request)
   (:import-from #:oidc/oidc
                 #:access-token-str
@@ -54,7 +55,7 @@
     (bt:with-lock-held (*overriden-avatar-lock*)
       (atomics:atomic-push (list user token avatar)
                            *token-logs*)
-      (multiple-value-bind (res code headers)
+      (multiple-value-bind (res code response)
           (http-request
            avatar
            :additional-headers `(("Authorization" . ,(format nil "Bearer ~a"
@@ -63,7 +64,7 @@
         (unless (eql 404 code)
           (unless (http-success-response? code)
             (error  "Got response ~a when downloading avatar ~a" code avatar))
-          (write-avatar user :res res :headers headers))))))
+          (write-avatar user :res res :headers (response-headers response)))))))
 
 (defun write-avatar (user &key res headers)
   (let ((obj (or

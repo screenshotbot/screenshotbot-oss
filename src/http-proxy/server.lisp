@@ -60,7 +60,7 @@
                                  &rest args &key &allow-other-keys)
   "Like util/request:http-request, but returns a file instead of a stream
 for the content."
-  (multiple-value-bind (data ret headers)
+  (multiple-value-bind (data ret response)
       (apply #'util/request:http-request
              (quri:render-uri uri)
              args)
@@ -68,7 +68,7 @@ for the content."
                                             :if-exists :supersede
                                             :element-type 'flex:octet)
       (write-sequence data out-stream)
-      (values ret headers))))
+      (values ret (util/request:response-headers response)))))
 
 (defmethod allowedp ((self http-proxy) host)
   t)

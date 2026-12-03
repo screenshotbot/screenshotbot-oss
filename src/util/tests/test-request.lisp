@@ -5,7 +5,8 @@
                 #:wrap-ssl-errors
                 #:fix-bad-chars
                 #:http-request
-                #:make-header-hash-table)
+                #:make-response
+                #:response-header)
   (:import-from #:hunchentoot
                 #:easy-acceptor
                 #:define-easy-handler)
@@ -16,12 +17,14 @@
 
 (util/fiveam:def-suite)
 
-(test make-header-hash-table
-  (let ((headers (list
-                  (cons "Foo" "bar"))))
-    (let ((res (make-header-hash-table headers)))
-      (is (hash-table-p res))
-      (is (equal "bar" (gethash "foo" res))))))
+(test response-header
+  (let ((response (make-response :headers (list
+                                           (cons :foo "bar")
+                                           (cons "Content-Type" "text/plain")))))
+    (is (equal "bar" (response-header response :foo)))
+    (is (equal "bar" (response-header response "Foo")))
+    (is (equal "text/plain" (response-header response :content-type)))
+    (is (eql nil (response-header response :missing)))))
 
 (defvar *body* nil)
 (defvar *gzip* nil)
@@ -62,19 +65,19 @@
 (test decoding-gzip
   (with-fixture state ()
     (setf *body* (read-file-seq "test-file.txt"))
-    (multiple-value-bind (content ret headers)
+    (multiple-value-bind (content ret response)
         (http-request
          (format nil "~a~a" url "/test-dummy-content")
          :force-binary t)
       (is (equalp content
                   (read-file-seq "test-file.txt")))
       (is
-       (equal "12" (a:assoc-value headers :content-length))))
+       (equal "12" (response-header response :content-length))))
 
     (setf *gzip* t)
     (setf *body* (read-file-seq "test-file-compressed.txt.gz"))
 
-    (multiple-value-bind (content ret headers)
+    (multiple-value-bind (content ret response)
         (http-request
          (format nil "~a~a" url "/test-dummy-content")
          :accept-gzip t
@@ -83,15 +86,15 @@
       (is (equalp content
                   (read-file-seq "test-file.txt")))
       (is (equal "gzip"
-                 (a:assoc-value headers :content-encoding)))
+                 (response-header response :content-encoding)))
       (is
-       (equal "32" (a:assoc-value headers :content-length))))))
+       (equal "32" (response-header response :content-length))))))
 
 (test if-content-encoding-is-not-set-we-still-decode
   (with-fixture state ()
     (setf *gzip* t)
     (setf *body* (read-file-seq "test-file-compressed.txt.gz"))
-    (multiple-value-bind (content ret headers)
+    (multiple-value-bind (content ret response)
         (http-request
          (format nil "~a~a" url "/test-dummy-content")
          :decode-content t
@@ -99,15 +102,15 @@
       (is (equalp content
                   (read-file-seq "test-file.txt")))
       (is (equal "gzip"
-                 (a:assoc-value headers :content-encoding)))
+                 (response-header response :content-encoding)))
       (is
-       (equal "32" (a:assoc-value headers :content-length))))))
+       (equal "32" (response-header response :content-length))))))
 
 (test if-decode-content-is-nil-we-dont-decode
   (with-fixture state ()
     (setf *gzip* t)
     (setf *body* (read-file-seq "test-file-compressed.txt.gz"))
-    (multiple-value-bind (content ret headers)
+    (multiple-value-bind (content ret response)
         (http-request
          (format nil "~a~a" url "/test-dummy-content")
          :decode-content nil
@@ -115,9 +118,9 @@
       (is (equalp content
                   (read-file-seq "test-file-compressed.txt.gz")))
       (is (equal "gzip"
-                 (a:assoc-value headers :content-encoding)))
+                 (response-header response :content-encoding)))
       (is
-       (equal "32" (a:assoc-value headers :content-length))))))
+       (equal "32" (response-header response :content-length))))))
 
 (test fix-bad-chars
   (is (equal "https://www.google.com?foo=bar"

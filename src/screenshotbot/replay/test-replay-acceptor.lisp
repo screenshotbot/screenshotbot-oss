@@ -105,10 +105,9 @@
     (let ((url (format nil "~a/company/~a/assets/abcd00.png"
                        host
                        (encrypt:encrypt-mongoid (oid-array company)))))
-      (multiple-value-bind (stream ret headers)
+      (multiple-value-bind (stream ret response)
           (util/request:http-request url
                                      :force-binary t
-                                     :headers-as-hash-table t
                                      :want-stream t)
         (with-open-stream (stream stream)
           (is (equal 200 ret))
@@ -116,7 +115,7 @@
                       (ironclad:digest-stream :md5 stream))))
 
         ;; verify minimum caching
-        (is (equal "max-age=300" (gethash "cache-control" headers)))))))
+        (is (equal "max-age=300" (util/request:response-header response :cache-control)))))))
 
 (test http-revalidate-by-HEAD
   (with-fixture state ()
@@ -140,10 +139,9 @@
     (let ((url (format nil "~a/company/~a/assets/abcd00.png"
                        host
                        (encrypt:encrypt-mongoid (oid-array company)))))
-      (multiple-value-bind (stream ret headers)
+      (multiple-value-bind (stream ret response)
           (util/request:http-request url
                                      :force-binary t
-                                     :headers-as-hash-table t
                                      :want-stream t)
         (with-open-stream (stream stream)
           (is (equal 200 ret))
@@ -151,7 +149,7 @@
                       (ironclad:digest-stream :md5 stream))))
 
         ;; max-age should not be overwritten
-        (is (equal "max-age=360000" (gethash "cache-control" headers)))))))
+        (is (equal "max-age=360000" (util/request:response-header response :cache-control)))))))
 
 (test small-max-ages-are-overwritten
   (with-fixture state (:response-headers (list (make-instance 'http-header
@@ -161,10 +159,9 @@
     (let ((url (format nil "~a/company/~a/assets/abcd00.png"
                        host
                        (encrypt:encrypt-mongoid (oid-array company)))))
-      (multiple-value-bind (stream ret headers)
+      (multiple-value-bind (stream ret response)
           (util/request:http-request url
                                      :force-binary t
-                                     :headers-as-hash-table t
                                      :want-stream t)
         (with-open-stream (stream stream)
           (is (equal 200 ret))
@@ -172,7 +169,7 @@
                       (ironclad:digest-stream :md5 stream))))
 
         ;; max-age should not be overwritten
-        (is (equal "max-age=300" (gethash "cache-control" headers)))))))
+        (is (equal "max-age=300" (util/request:response-header response :cache-control)))))))
 
 (test expect-404-for-non-existent-assets-by-company
   (with-fixture state ()

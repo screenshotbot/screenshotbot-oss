@@ -12,6 +12,7 @@
   (:import-from #:util/hunchentoot-engine
                 #:hunchentoot-engine)
   (:import-from #:util/request
+                #:response-header
                 #:http-request)
   (:import-from #:fiveam-matchers/core
                 #:is-equal-to
@@ -56,7 +57,7 @@
 
 (test code-and-headers ()
   (with-fixture state ()
-    (multiple-value-bind (resp code headers)
+    (multiple-value-bind (resp code response)
         (http-request
          "/dummy/test-h-e"
          :want-string t
@@ -65,7 +66,7 @@
        resp
        (is-equal-to "foobar"))
       (is (eql 200 code))
-      (is (equal "22" (assoc-value headers :x-blah))))))
+      (is (equal "22" (response-header response :x-blah))))))
 
 (test authentication
   (with-fixture state ()

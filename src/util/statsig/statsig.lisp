@@ -88,14 +88,14 @@
          (json-payload (json:with-output-to-string* ()
                          (json:encode payload))))
     (log:debug "Payload is: ~a" json-payload)
-    (multiple-value-bind (response status response-headers)
+    (multiple-value-bind (body status response)
         (http-request url
                       :method :post
                       :content json-payload
                       :additional-headers headers
                       :want-string t
                       :ensure-success t)
-      (values (json:parse response) status response-headers))))
+      (values (json:parse body) status response))))
 
 (defun check-gate-impl (client gate-name user)
   "Check if a feature gate is enabled for the given user.

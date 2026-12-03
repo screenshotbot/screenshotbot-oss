@@ -7,6 +7,7 @@
 (defpackage :util/hunchentoot-engine
   (:use #:cl)
   (:import-from #:util/request
+                #:make-response
                 #:http-request-impl)
   (:import-from #:hunchentoot
                 #:acceptor-reply-class
@@ -99,6 +100,6 @@
          (t
           body))
        (hunchentoot:return-code reply)
-       (hunchentoot:headers-out* reply)))))
+       (make-response :headers (hunchentoot:headers-out* reply))))))
 
 

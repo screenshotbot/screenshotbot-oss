@@ -30,6 +30,7 @@
                 #:proxy-engine
                 #:http-success-response?
                 #:http-request-impl
+                #:make-response
                 #:engine)
   (:import-from #:util/engines
                 #:handle-misbehaving-engine)
@@ -85,7 +86,6 @@
    #:request-engine))
 (in-package :screenshotbot/replay/core)
 
-(defconstant +empty-headers+ nil)
 
 (defvar *replay-logs* *terminal-io*)
 
@@ -464,7 +464,7 @@ shipped by the time you're reading this.)"))
        (values
         (make-string-input-stream "")
         200
-        +empty-headers+))
+        (make-response)))
       ((or (equal "https" scheme)
            (equal "http" scheme))
 
@@ -478,14 +478,15 @@ shipped by the time you're reading this.)"))
                                                   (validate-url
                                                    (drakma::http-redirect-location condition)
                                                    :for-redirect t))))
-        (multiple-value-bind (remote-stream status response-headers)
+        (multiple-value-bind (remote-stream status response)
             (call-next-method)
           (unless (http-success-response? status)
             (write-replay-log "Warning: request failed with ~a" status))
           (let ((response-headers
-                  (remove-unwanted-headers response-headers)))
+                  (remove-unwanted-headers (util/request:response-headers response))))
             (push `(:x-original-url . ,(quri:render-uri url)) response-headers)
-            (values remote-stream status response-headers)))))
+            (values remote-stream status
+                    (make-response :headers response-headers))))))
       (t
        (error "unsupported scheme: ~a" scheme)))))
 
@@ -640,7 +641,7 @@ shipped by the time you're reading this.)"))
                (read-cached))
               (t
                ;; we're not cached yet
-               (multiple-value-bind (stream %status %headers)
+               (multiple-value-bind (stream %status %response)
                    (handler-case
                        (http-get-without-cache url :force-binary t)
                      (puri:uri-parse-error (e)
@@ -648,7 +649,7 @@ shipped by the time you're reading this.)"))
                        (values
                         (make-string-input-stream "")
                         500
-                        +empty-headers+)))
+                        (make-response))))
                  (with-open-file (output output :element-type '(unsigned-byte 8)
                                                 :if-exists :supersede
                                                 :direction :output)
@@ -656,7 +657,7 @@ shipped by the time you're reading this.)"))
                  (cl-store:store (make-instance 'remote-response
                                                 :status %status
                                                 :request-time (get-universal-time)
-                                                :headers %headers)
+                                                :headers (util/request:response-headers %response))
                                  info))
                (log:debug "Caching for the first time ~a" output)
                (read-cached)))))))))
