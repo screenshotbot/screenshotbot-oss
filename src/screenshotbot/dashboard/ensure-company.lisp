@@ -14,6 +14,7 @@
                 #:current-user
                 #:adminp)
   (:import-from #:screenshotbot/installation
+                #:installation
                 #:call-with-ensure-user-prepared
                 #:one-owned-company-per-user)
   (:import-from #:screenshotbot/template
@@ -38,6 +39,8 @@
                 #:inviter)
   (:import-from #:screenshotbot/notice-api
                 #:invite-company)
+  (:import-from #:screenshotbot/left-side-bar
+                #:signout-link)
   (:export
    #:post-new-company))
 (in-package :screenshotbot/dashboard/ensure-company)
@@ -149,6 +152,10 @@
                value= "Create and continue" />
       </div>
     </form>
+
+    <div class= "mt-3 text-center" >
+      <a href= (signout-link (installation)) class= "text-muted signout-link" >Sign out</a>
+    </div>
   </center-box>))
 
 (defun post-new-company (name i-agree
