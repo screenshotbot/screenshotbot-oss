@@ -28,6 +28,7 @@
                 #:plugin-installed?
                 #:make-acceptable
                 #:abstract-pr-acceptable
+                #:pr-merge-base
                 #:valid-repo?
                 #:abstract-pr-promoter)
   (:import-from #:bknr.datastore
@@ -44,6 +45,7 @@
   (:import-from #:screenshotbot/report-api
                 #:report)
   (:import-from #:alexandria
+                #:when-let*
                 #:when-let)
   (:import-from #:util/logger
                 #:format-log)
@@ -60,6 +62,25 @@
                     `(("ids" . ,(vector diff-id))))))
     :revision-+id+)))
 
+(defmethod diff-base-revision ((phab phab-instance) diff-id)
+  "The commit that DIFF-ID was created against: the base ref arc records
+when it creates the diff. For a stacked diff that's the head of the
+branch it was diffed against, i.e. the diff below it in the stack. NIL
+if Phabricator doesn't know it (e.g. a diff pasted in the web UI).
+
+We use differential.diff.search rather than differential.querydiffs,
+since the latter includes the local commit messages, and PHP escapes
+emoji in those as UTF-16 surrogate pairs, which cl-json can't decode."
+  (let* ((diff (first (search-conduit phab "differential.diff.search"
+                                      :constraints `(("ids" . ,(vector diff-id)))
+                                      :limit 1)))
+         (refs (assoc-value (assoc-value diff :fields) :refs)))
+    (loop for ref in refs
+          for identifier = (assoc-value ref :identifier)
+          if (and (equal "base" (assoc-value ref :type))
+                  (not (str:emptyp identifier)))
+            return identifier)))
+
 (defmethod create-comment ((phab phab-instance) revision-id message)
   (call-conduit phab "differential.createcomment"
                 `(("revision_id" . ,revision-id)
@@ -71,7 +92,11 @@
 (create-comment *phab* 3498 "hello world")
 
 (defclass phabricator-promoter (abstract-pr-promoter)
-  ())
+  ((%diff-base-cache :initform nil
+                     :accessor %diff-base-cache
+                     :documentation "(DIFF-ID . BASE) from the last Conduit lookup, so
+PR-MERGE-BASE, which is called several times per run, only asks
+Phabricator once.")))
 
 (defclass diff-acceptable (abstract-pr-acceptable)
   ()
@@ -79,6 +104,35 @@
 
 (defmethod maybe-promote ((promoter phabricator-promoter) run)
   (call-next-method))
+
+(defun diff-base-for-run (promoter run)
+  "The base commit of RUN's Phabricator diff, or NIL if we can't tell."
+  (when-let* ((diff-id (phabricator-diff-id run))
+              (diff-id (parse-integer diff-id :junk-allowed t)))
+    (let ((cache (%diff-base-cache promoter)))
+      (if (eql diff-id (car cache))
+          (cdr cache)
+          (let ((base
+                  (when-let ((phab (phab-instance-for-company
+                                    (recorder-run-company run))))
+                    (handler-case
+                        (diff-base-revision phab diff-id)
+                      (error (e)
+                        (format-log run :warn
+                                    "Could not fetch the base commit of diff ~a from Phabricator: ~a"
+                                    diff-id e)
+                        nil)))))
+            (setf (%diff-base-cache promoter) (cons diff-id base))
+            base)))))
+
+(defmethod pr-merge-base ((promoter phabricator-promoter)
+                          (run recorder-run))
+  "Use the base commit of the Phabricator diff as the merge base. This is
+what makes stacked diffs compare against the diff below them instead of
+against the main branch."
+  (or
+   (diff-base-for-run promoter run)
+   (call-next-method)))
 
 (defmethod valid-repo? ((promoter phabricator-promoter) (repo phabricator-git-repo))
   t)

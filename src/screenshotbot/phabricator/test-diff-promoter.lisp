@@ -12,7 +12,13 @@
   (:import-from #:screenshotbot/phabricator/plugin
                 #:phabricator-plugin)
   (:import-from #:screenshotbot/phabricator/diff-promoter
+                #:diff-base-revision
                 #:phabricator-promoter)
+  (:import-from #:screenshotbot/phabricator/plugin
+                #:phab-instance-for-company)
+  (:import-from #:util/phabricator/conduit
+                #:call-conduit
+                #:phab-instance)
   (:import-from #:fiveam-matchers/core
                 #:has-typep
                 #:assert-that)
@@ -25,6 +31,7 @@
                 #:make-recorder-run
                 #:recorder-run)
   (:import-from #:screenshotbot/abstract-pr-promoter
+                #:pr-merge-base
                 #:push-remote-check
                 #:promoter-pull-id)
   (:import-from #:screenshotbot/model/company
@@ -38,9 +45,37 @@
 (def-fixture state ()
   (let ((*build-info-index* (make-hash-table :test #'equal)))
    (with-test-store ()
-     (let ((promoter (make-instance 'phabricator-promoter))
-           (company (make-instance 'company)))
-       (&body)))))
+     (cl-mock:with-mocks ()
+       (let ((promoter (make-instance 'phabricator-promoter))
+             (company (make-instance 'company)))
+         (&body))))))
+
+(def-fixture diff-base (&key conduit-error)
+  (let ((conduit-calls 0)
+        (phab (make-instance 'phab-instance :url "https://phab.example.com"
+                                            :api-key "dummy")))
+    (cl-mock:if-called 'phab-instance-for-company
+                       (lambda (c)
+                         (declare (ignore c))
+                         phab))
+    (cl-mock:if-called 'call-conduit
+                       (lambda (phab name params)
+                         (declare (ignore phab params))
+                         (incf conduit-calls)
+                         (when conduit-error
+                           (error "conduit is down"))
+                         (assert (equal "differential.diff.search" name))
+                         (json:decode-json-from-string
+                          (uiop:read-file-string
+                           (asdf:system-relative-pathname
+                            :screenshotbot
+                            "phabricator/fixture/diff-search.json")))))
+    (let ((run (make-recorder-run
+                :company company
+                :commit-hash "ffff0000"
+                :merge-base "client0000"
+                :phabricator-diff-id "39196")))
+      (&body))))
 
 (test plugin-promoter-happy-path
   (with-fixture state ()
@@ -72,3 +107,32 @@
                                 :title "Test Check")))
       (finishes
         (push-remote-check promoter run check)))))
+
+(test diff-base-revision-reads-the-conduit-response
+  (with-fixture state ()
+    (with-fixture diff-base ()
+      (is (equal "abcd0000" (diff-base-revision phab 39196))))))
+
+(test pr-merge-base-uses-the-diff-base
+  (with-fixture state ()
+    (with-fixture diff-base ()
+      (is (equal "abcd0000" (pr-merge-base promoter run)))
+      (is (equal "abcd0000" (pr-merge-base promoter run)))
+      (is (eql 1 conduit-calls)))))
+
+(test pr-merge-base-falls-back-if-conduit-fails
+  (with-fixture state ()
+    (with-fixture diff-base (:conduit-error t)
+      (is (equal "client0000" (pr-merge-base promoter run)))
+      (is (equal "client0000" (pr-merge-base promoter run)))
+      (is (eql 1 conduit-calls)))))
+
+(test pr-merge-base-without-a-diff-id
+  (with-fixture state ()
+    (with-fixture diff-base ()
+      (let ((run (make-recorder-run
+                  :company company
+                  :commit-hash "ffff0000"
+                  :merge-base "client0000")))
+        (is (equal "client0000" (pr-merge-base promoter run)))
+        (is (eql 0 conduit-calls))))))

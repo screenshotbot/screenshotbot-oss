@@ -575,7 +575,8 @@
                              (:file "test-settings")
                              (:file "test-promoter")))
                (:module "phabricator"
-                :components ((:file "test-builds")
+                :components ((:static-file "fixture/diff-search" :type "json")
+                             (:file "test-builds")
                              (:file "test-diff-promoter")))
                (:module "replay"
                 :components ((:file "test-core")
