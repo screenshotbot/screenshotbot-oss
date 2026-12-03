@@ -19,13 +19,11 @@
                 #:make-thread)
   (:import-from #:util/request
                 #:http-success-response?
-                #:response-headers
+                #:response-header
                 #:http-request)
   (:import-from #:oidc/oidc
                 #:access-token-str
                 #:after-authentication)
-  (:import-from #:alexandria
-                #:assoc-value)
   (:import-from #:core/installation/installation
                 #:*installation*))
 (in-package :auth/login/cached-avatar)
@@ -64,9 +62,10 @@
         (unless (eql 404 code)
           (unless (http-success-response? code)
             (error  "Got response ~a when downloading avatar ~a" code avatar))
-          (write-avatar user :res res :headers (response-headers response)))))))
+          (write-avatar user :res res
+                             :content-type (response-header response :content-type)))))))
 
-(defun write-avatar (user &key res headers)
+(defun write-avatar (user &key res content-type)
   (let ((obj (or
               (overriden-avatar-for-user user)
               (make-instance 'overriden-avatar :user user))))
@@ -75,5 +74,4 @@
                             :if-exists :supersede
                             :element-type '(unsigned-byte 8))
       (write-sequence res stream)
-      (setf (content-type obj)
-            (assoc-value headers :content-type)))))
+      (setf (content-type obj) content-type))))

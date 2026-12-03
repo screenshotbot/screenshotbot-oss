@@ -42,7 +42,7 @@
     (finishes
       (write-avatar 'user1
                     :res #(65 66 67)
-                    :headers `((:content-type . "image/jpg"))))
+                    :content-type "image/jpg"))
     (let ((oa (first (class-instances 'overriden-avatar))))
       (is
        (equal
@@ -56,7 +56,7 @@
     (finishes
       (write-avatar 'user1
                     :res #(66 67 68)
-                    :headers `((:content-type . "image/png"))))
+                    :content-type "image/png"))
     (assert-that (class-instances 'overriden-avatar)
                  (has-length 1))
     (let ((oa (first (class-instances 'overriden-avatar))))
