@@ -9,7 +9,6 @@
   (:import-from #:util/json-mop
                 #:ext-json-serializable-class)
   (:import-from #:util/request
-                #:response-headers
                 #:response-header
                 #:http-request)
   (:import-from #:screenshotbot/audit-log
@@ -17,8 +16,6 @@
   (:import-from #:screenshotbot/azure/audit-log
                 #:pr-update-request
                 #:commit-update-request)
-  (:import-from #:alexandria
-                #:assoc-value)
   (:export
    #:azure
    #:azure-error
@@ -73,7 +70,8 @@
                                                  :project "fast-example"))
 
 (define-condition azure-error (simple-error)
-  ((headers :initarg :headers)))
+  ((response :initarg :response
+             :initform nil)))
 
 (define-condition azure-unauthorized-error (azure-error)
   ()
@@ -104,22 +102,21 @@
         :parameters parameters
         :method method
         :want-string t)
-      (let ((headers (response-headers response)))
-        (cond
-          ((eql 401 code)
-           (error 'azure-unauthorized-error
-                  :headers headers))
-          ((<= 400 code 510)
-           (error 'azure-error
-                  :headers headers
-                  :format-control "Azure returned code ~a with body ~a"
-                  :format-arguments (list code body)))
-          ((str:containsp "text/html" (response-header response :content-type))
-           (error 'azure-error
-                  :headers headers
-                  :format-control "API returned HTML, not JSON. This is likely because the Personal Access Token is incorrect."))
-          (t
-           (json-mop:json-to-clos body response-type)))))))
+      (cond
+        ((eql 401 code)
+         (error 'azure-unauthorized-error
+                :response response))
+        ((<= 400 code 510)
+         (error 'azure-error
+                :response response
+                :format-control "Azure returned code ~a with body ~a"
+                :format-arguments (list code body)))
+        ((str:containsp "text/html" (response-header response :content-type))
+         (error 'azure-error
+                :response response
+                :format-control "API returned HTML, not JSON. This is likely because the Personal Access Token is incorrect."))
+        (t
+         (json-mop:json-to-clos body response-type))))))
 
 (defmethod create-pull-request-status (azure status
                                        &key repository-id
