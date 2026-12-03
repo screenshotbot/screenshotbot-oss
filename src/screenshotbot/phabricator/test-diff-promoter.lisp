@@ -74,7 +74,7 @@
                 :company company
                 :commit-hash "ffff0000"
                 :merge-base "client0000"
-                :phabricator-diff-id "39196")))
+                :phabricator-diff-id 39196)))
       (&body))))
 
 (test plugin-promoter-happy-path
@@ -136,3 +136,13 @@
                   :merge-base "client0000")))
         (is (equal "client0000" (pr-merge-base promoter run)))
         (is (eql 0 conduit-calls))))))
+
+(test pr-merge-base-with-a-string-diff-id
+  (with-fixture state ()
+    (with-fixture diff-base ()
+      (let ((run (make-recorder-run
+                  :company company
+                  :commit-hash "ffff0000"
+                  :merge-base "client0000"
+                  :phabricator-diff-id "39196")))
+        (is (equal "abcd0000" (pr-merge-base promoter run)))))))

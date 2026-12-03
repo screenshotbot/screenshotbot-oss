@@ -45,7 +45,6 @@
   (:import-from #:screenshotbot/report-api
                 #:report)
   (:import-from #:alexandria
-                #:when-let*
                 #:when-let)
   (:import-from #:util/logger
                 #:format-log)
@@ -105,10 +104,17 @@ Phabricator once.")))
 (defmethod maybe-promote ((promoter phabricator-promoter) run)
   (call-next-method))
 
+(defun parse-diff-id (diff-id)
+  "The CLI sends the diff id as an integer, but older runs (and the old
+API) may have stored it as a string."
+  (etypecase diff-id
+    (null nil)
+    (integer diff-id)
+    (string (parse-integer diff-id :junk-allowed t))))
+
 (defun diff-base-for-run (promoter run)
   "The base commit of RUN's Phabricator diff, or NIL if we can't tell."
-  (when-let* ((diff-id (phabricator-diff-id run))
-              (diff-id (parse-integer diff-id :junk-allowed t)))
+  (when-let ((diff-id (parse-diff-id (phabricator-diff-id run))))
     (let ((cache (%diff-base-cache promoter)))
       (if (eql diff-id (car cache))
           (cdr cache)
