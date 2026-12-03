@@ -29,6 +29,8 @@
                 #:phabricator-diff-id)
   (:import-from #:util/misc
                 #:?.)
+  (:import-from #:screenshotbot/phabricator/audit-log
+                #:company-phab-instance)
   (:export #:phabricator-plugin
            #:phab-instance-for-company)
   (:local-nicknames (#:a #:alexandria)))
@@ -103,7 +105,8 @@ out the callsign of the repo."
          (conduit-api-key (?. conduit-api-key config)))
     (when (and phabricator-url
                conduit-api-key)
-     (make-instance 'phab-instance
+     (make-instance 'company-phab-instance
+                    :company company
                     :url phabricator-url
                     :api-key conduit-api-key))))
 

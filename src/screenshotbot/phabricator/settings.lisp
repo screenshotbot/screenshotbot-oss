@@ -20,7 +20,14 @@
   (:import-from #:util/misc
                 #:?.)
   (:import-from #:screenshotbot/model/company
-                #:conduit-api-key))
+                #:conduit-api-key)
+  (:import-from #:screenshotbot/phabricator/audit-log
+                #:conduit-method
+                #:conduit-call-audit-log
+                #:audit-log)
+  (:import-from #:screenshotbot/dashboard/audit-log
+                #:describe-audit-log
+                #:render-audit-logs))
 (in-package :screenshotbot/phabricator/settings)
 
 (named-readtables:in-readtable markup:syntax)
@@ -81,7 +88,16 @@
           </div>
         </div>
       </form>
+
+      ,(render-audit-logs
+        :type 'audit-log
+        :subtitle "Conduit API calls Screenshotbot made to your Phabricator instance")
     </settings-template>))
+
+(defmethod describe-audit-log ((self conduit-call-audit-log))
+  <span>
+    Conduit call <tt>,(conduit-method self)</tt>
+  </span>)
 
 (defsettings phabricator-settings
   :name "phabricator"

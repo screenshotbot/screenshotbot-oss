@@ -293,7 +293,8 @@
                   :components ((:file "recorder-run")))))
    (:module "phabricator"
     :serial t
-    :components ((:file "plugin")
+    :components ((:file "audit-log")
+                 (:file "plugin")
                  (:file "builds")
                  (:file "diff-promoter")
                  (:file "settings")
@@ -576,6 +577,7 @@
                              (:file "test-promoter")))
                (:module "phabricator"
                 :components ((:static-file "fixture/diff-search" :type "json")
+                             (:file "test-audit-log")
                              (:file "test-builds")
                              (:file "test-diff-promoter")))
                (:module "replay"
