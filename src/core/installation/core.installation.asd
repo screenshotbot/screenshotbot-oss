@@ -25,7 +25,11 @@
   :depends-on (#:core.installation
                #:core.config
                #:fiveam-matchers
+               #:usocket
+               #:bordeaux-threads
+               #:str
                #:util/fiveam)
   :components ((:file "test-mailer")
+               (:file "test-smtp-connection")
                (:file "test-installation")
                (:file "test-request")))
