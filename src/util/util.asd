@@ -324,6 +324,7 @@
 
 (defsystem :util/logger
   :depends-on (:log4cl
+               :util.misc
                :easy-macros
                :alexandria
                :bordeaux-threads

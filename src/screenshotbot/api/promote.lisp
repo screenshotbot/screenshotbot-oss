@@ -36,6 +36,7 @@
   (:import-from #:util/logger
                 #:noop-logger
                 #:logger
+                #:with-logger-kept-open
                 #:format-log)
   (:import-from #:bknr.datastore
                 #:blob-pathname)
@@ -110,12 +111,15 @@
 
 (defun %with-promotion-log (run fn)
   (let ((*current-logger* run))
-    (unwind-protect
-         (progn
-           ;;(format *current-promotion-stream* "BEGIN~%")
-           (log :info "Beginning promotion: ~S" run)
-           (funcall fn))
-      (log :info "End promotion"))))
+    ;; Keep the log file open for the whole promotion: opening it for
+    ;; every line was most of our EFS data access cost.
+    (with-logger-kept-open ((promotion-logger run))
+      (unwind-protect
+           (progn
+             ;;(format *current-promotion-stream* "BEGIN~%")
+             (log :info "Beginning promotion: ~S" run)
+             (funcall fn))
+        (log :info "End promotion")))))
 
 ;; In order to this this, you need
 ;;
