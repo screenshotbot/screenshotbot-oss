@@ -38,7 +38,13 @@
                 #:timestamp=)
   (:import-from #:util/store/permissive-persistent-class
                 #:permissive-persistent-class)
+  (:import-from #:cl-mock
+                #:if-called
+                #:with-mocks)
   (:import-from #:util/store/store
+                #:cloud-provider
+                #:ec2-store
+                #:ec2-store-snapshot-retention
                 #:object-neighbors
                 #:*ensure-directories-cache*
                 #:*object-store*
@@ -458,3 +464,23 @@ snapshot taken before the slot was made transient."
              (run-migrations :snapshot nil)
              (is (equal '(42) seen)))))
     (define-class-with-slot-made-transient nil)))
+
+
+(defun %ec2-store-snapshot-retention (provider)
+  (with-mocks ()
+    (if-called 'cloud-provider
+               (lambda () provider))
+    (multiple-value-list (ec2-store-snapshot-retention))))
+
+(test ec2-store-snapshot-retention
+  (is (equal '(3 3) (%ec2-store-snapshot-retention "aws-machine")))
+  (is (equal '(30 90) (%ec2-store-snapshot-retention "gcp-machine")))
+  (is (equal '(30 90) (%ec2-store-snapshot-retention nil))))
+
+(test ec2-store-has-snapshot-retention-default-initargs
+  ;; Not finalizing the class: without bknr.cluster loaded (e.g. on
+  ;; SBCL) some of its superclasses are only forward-referenced.
+  (let ((class (find-class 'ec2-store)))
+    (let ((initargs (mapcar #'first (closer-mop:class-direct-default-initargs class))))
+      (is (member :snapshot-keep-all-days initargs))
+      (is (member :snapshot-keep-none-days initargs)))))

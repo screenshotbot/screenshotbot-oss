@@ -191,8 +191,33 @@ to the directory that was just snapshotted.")
   (:documentation "The final raft store we'll be using")
   (:default-initargs :election-timeout-ms 2000))
 
+(defun cloud-provider ()
+  "The provider written to /etc/screenshotbot-cloud-provider when the
+machine was provisioned, e.g. \"aws-machine\" or \"gcp-machine\". NIL if
+unknown."
+  (ignore-errors
+   (str:trim (uiop:read-file-string "/etc/screenshotbot-cloud-provider"))))
+
+(defun ec2-store-snapshot-retention ()
+  "Returns the snapshot backup retention as (values keep-all-days
+keep-none-days).
+
+On AWS the store directory is on EFS, which AWS Backup already backs
+up daily with 35 day retention, so we only keep a few days of
+snapshots locally. It needs to be at least 3 days, because the backup
+window overlaps with when snapshots are written. Anywhere else we keep
+the longer default retention."
+  (cond
+    ((equal "aws-machine" (cloud-provider))
+     (values 3 3))
+    (t
+     (values 30 90))))
+
 (defclass ec2-store (raft-store-final)
   ()
+  (:default-initargs
+   :snapshot-keep-all-days (nth-value 0 (ec2-store-snapshot-retention))
+   :snapshot-keep-none-days (nth-value 1 (ec2-store-snapshot-retention)))
   (:documentation "A store that's just configured with hostnames and group names, and
 uses sane defaults."))
 
@@ -213,8 +238,7 @@ uses sane defaults."))
   (cond
     ((equal 0(nth-value 2 (uiop:run-program "which ec2metadata" :ignore-error-status t)))
      (get-local-ipv4))
-    ((equal "gcp-machine" (ignore-errors
-                           (str:trim (uiop:read-file-string "/etc/screenshotbot-cloud-provider"))))
+    ((equal "gcp-machine" (cloud-provider))
      (get-local-ipv4))
     (t
      ;; At the time of writing, this probably means we're running in Vagrant.
