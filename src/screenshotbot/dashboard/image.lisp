@@ -204,14 +204,24 @@
 (define-condition timestamp-is-too-old (error)
   ())
 
+(define-condition invalid-timestamp (error)
+  ()
+  (:report "timestamp is missing or malformed in image URL"))
+
 (define-condition signature-not-present (error)
   ()
   (:report "signature not present in image URL"))
 
+(defun %parse-timestamp (ts)
+  (or
+   (parse-integer (or ts "") :junk-allowed t)
+   ;; Crawlers sometimes request image URLs with the ts stripped out.
+   (error 'invalid-timestamp)))
+
 (defun %decode-oid (oid &key ts signature)
   (cond
     ((not (str:emptyp signature))
-     (let ((ts (parse-integer ts)))
+     (let ((ts (%parse-timestamp ts)))
        (when (< (+ ts *signature-expiry*)
                 (get-universal-time))
          (error 'timestamp-is-too-old))
@@ -233,6 +243,8 @@
           (fn image)))
     (timestamp-is-too-old ()
       (send-404 "Timestamp is too old"))
+    (invalid-timestamp ()
+      (send-404 "Invalid timestamp"))
     (no-image-uploaded-yet ()
       (send-404 "No image uploaded yet for this image"))))
 

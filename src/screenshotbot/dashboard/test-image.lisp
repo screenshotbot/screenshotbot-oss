@@ -9,6 +9,7 @@
         #:fiveam)
   (:import-from #:screenshotbot/dashboard/image
                 #:timestamp-is-too-old
+                #:invalid-timestamp
                 #:*signature-expiry*
                 #:quantized-timestamp
                 #:%sign-oid
@@ -176,6 +177,27 @@
         :signature "bar")
        (error-with-string-matching
         (contains-string "signature does not match"))))))
+
+(test %decode-oid-with-missing-or-malformed-ts
+  (with-fixture state ()
+    (let ((oid-str (mongoid:oid-str (mongoid:oid))))
+      (signals invalid-timestamp
+        (%decode-oid oid-str :ts nil :signature "bar"))
+      (signals invalid-timestamp
+        (%decode-oid oid-str :ts "" :signature "bar"))
+      (signals invalid-timestamp
+        (%decode-oid oid-str :ts "foo" :signature "bar")))))
+
+(test with-access-checked-image-sends-404-when-ts-is-missing
+  (with-fixture state ()
+    (with-fake-request ()
+      (is
+       (equal "Invalid timestamp"
+              (catch 'hunchentoot::handler-done
+                (with-access-checked-image (image (mongoid:oid-str (mongoid:oid))
+                                            :signature "bar")
+                  (fail "should not get here: ~a" image)))))
+      (is (eql 404 (hunchentoot:return-code*))))))
 
 (test %decode-oid-correctly-when-signature-is-present
   (with-fixture state ()
