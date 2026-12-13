@@ -49,10 +49,12 @@ i.e. encoded as http arguments"
                    :host (quri:uri-host via)
                    :port (quri:uri-port via)
                    :defaults uri))))))
+          (nonce (format nil "nonce_~a" (secure-random:number 100000000000000000000)))
           (redirect-nibble (nibble (code error error_description)
                              (funcall callback
                                       :redirect-uri redirect-uri
                                       :code code
+                                      :nonce nonce
                                       :error-description error_description
                                       :error error
                                       :allow-other-keys t)))
@@ -69,4 +71,5 @@ i.e. encoded as http arguments"
        :defaults uri
        :query (append (quri:uri-query-params uri)
                       `(("redirect_uri" . ,redirect-uri)
-                        ("state" . ,(princ-to-string state)))))))))
+                        ("state" . ,(princ-to-string state))
+                        ("nonce" . ,nonce))))))))

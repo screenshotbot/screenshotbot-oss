@@ -11,10 +11,12 @@
                #:nibble
                #:hunchentoot-extensions
                #:cl-json
+               #:jose
                #:util/request
                #:dexador
                #:pkg
                #:hunchentoot
+               #:secure-random
                #:quri)
   :components ((:file "oauth")
                (:file "oidc")

@@ -16,6 +16,8 @@
                 #:with-fake-request)
   (:import-from #:cl-mock
                 #:if-called)
+  (:import-from #:fiveam-matchers/strings
+                #:starts-with)
   (:local-nicknames (#:a #:alexandria)))
 (in-package :oidc/test-oauth)
 
@@ -68,11 +70,13 @@
         (let ((parsed (quri:uri oauth-url)))
           (is (equal (quri:uri-path parsed) "/authorize"))
           (let ((params (quri:uri-query-params parsed)))
-            (is (= (length params) 2))
+            (is (= (length params) 3))
             (assert-that (a:assoc-value params "redirect_uri" :test #'equal)
                          (is-equal-to "http://example.com/account/oauth-callback"))
             (assert-that (a:assoc-value params "state" :test #'equal)
-                         (is-equal-to "67890"))))))))
+                         (is-equal-to "67890"))
+            (assert-that (a:assoc-value params "nonce" :test #'equal)
+                         (starts-with "nonce_"))))))))
 
 (test make-oauth-with-via
   (with-fixture state ()

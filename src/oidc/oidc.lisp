@@ -132,6 +132,7 @@ object on prod, other screenshotbot.io will reject it.")))
 
 (auto-restart:with-auto-restart (:attempt attempt)
  (defun oauth-get-access-token (token-url &key client_id client_secret code
+                                            nonce
                                             redirect_uri)
    (assert code)
    (multiple-value-bind (resp token-resp-code)
@@ -162,6 +163,9 @@ object on prod, other screenshotbot.io will reject it.")))
                 (json:decode-json-from-string resp))))
        (when (assoc-value resp :error)
          (error "oauth error: ~s" (assoc-value resp :error--description)))
+
+       (verify-nonce (assoc-value resp :id--token) nonce)
+
        (flet ((v (x) (assoc-value resp x)))
          (let ((access-token (make-instance 'oauth-access-token
                                             :access-token (v :access--token)
@@ -171,6 +175,17 @@ object on prod, other screenshotbot.io will reject it.")))
                                             :scope (v :scope)
                                             :token-type (v :token--type))))
            access-token))))))
+
+(defun verify-nonce (id-token nonce)
+  (when nonce
+   (let ((actual-nonce (assoc-value
+                        (jose:inspect-token id-token)
+                        "nonce" :test #'equal)))
+     (when (not (equal nonce actual-nonce))
+       (with-extras (("expected-nonce" nonce)
+                     ("actual-nonce" actual-nonce))
+         (error "nonce mismatch in authorization request. See T2498."))))))
+
 
 (defun make-json-request (url &rest args)
   (multiple-value-bind (stream status-code)
@@ -204,6 +219,7 @@ object on prod, other screenshotbot.io will reject it.")))
 
 (defmethod oidc-callback ((auth oidc) code redirect
                           &key error
+                            nonce
                             error-description
                             (error-redirect "/")
                             original-redirect-uri)
@@ -223,6 +239,7 @@ object on prod, other screenshotbot.io will reject it.")))
                     :client_id (client-id auth)
                     :client_secret (client-secret auth)
                     :code code
+                    :nonce nonce
                     :redirect_uri original-redirect-uri)))
         (let ((user-info
                 (user-info auth token)))
@@ -264,9 +281,10 @@ object on prod, other screenshotbot.io will reject it.")))
 
 (defmethod make-oidc-auth-link ((oauth oidc) redirect
                                 &key (error-redirect "/"))
-  (let* ((callback (lambda (&key code error error-description redirect-uri)
+  (let* ((callback (lambda (&key code error error-description redirect-uri nonce)
                      (oidc-callback oauth code redirect
                                     :error error
+                                    :nonce nonce
                                     :error-description error-description
                                     :error-redirect error-redirect
                                     :original-redirect-uri redirect-uri))))
