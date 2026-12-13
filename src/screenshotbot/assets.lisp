@@ -58,8 +58,9 @@
 (defvar *debug-owners* (make-hash-table :test #'equal)
   "?owner=tdrhq, we might want that to serve a debug version of the CLI")
 
-(defun generate-.sh (name)
-  (let* ((owner (ignore-errors
+(defmethod generate-.sh (asset)
+  (let* ((name (asset-name asset))
+         (owner (ignore-errors
                  ;; hunchentoot:*request* will be unbound in tests
                  (hunchentoot:parameter "owner")))
          (debugp (gethash owner *debug-owners*))
@@ -109,9 +110,10 @@ rm -f $INSTALLER
 (defmethod hardcoded-recorder-version (installation)
   "releases/2.18.15/")
 
-(defun generate-installer-without-self-executable (name)
+(defmethod generate-installer-without-self-executable (asset)
   ;; This is not ready for prime time yet.
-  (let ((domain (or
+  (let ((name (asset-name asset))
+        (domain (or
                  (installation-cdn (installation))
                  ;; A hack for staging:
                  (installation-domain (installation)))))
@@ -178,12 +180,12 @@ rm -f $ARCHIVE
       (defhandler (nil :uri ,(format nil "/~a.sh" name)) ()
         (setf (hunchentoot:content-type*) "application/x-sh")
         (setf (hunchentoot:header-out "Cache-Control") "max-age=259200")
-        (generate-.sh ,name))
+        (generate-.sh ,asset))
 
       (defhandler (nil :uri ,(format nil "/~a-v2.sh" name)) ()
         (setf (hunchentoot:content-type*) "application/x-sh")
         (setf (hunchentoot:header-out "Cache-Control") "max-age=259200")
-        (generate-installer-without-self-executable ,name))
+        (generate-installer-without-self-executable ,asset))
 
       (defhandler (nil :uri ,(format nil "/~a.exe" name)) ()
         (hunchentoot:redirect

@@ -26,7 +26,9 @@
 (defclass dummy-asset (abstract-asset)
   ())
 
-(define-platform-asset "dummy" (make-instance 'dummy-asset))
+(defvar *dummy-asset* (make-instance 'dummy-asset :name "dummy"))
+
+(define-platform-asset "dummy" *dummy-asset*)
 
 
 (test generate-.sh-uses-domain
@@ -34,7 +36,7 @@
                                      'installation
                                      :domain "https://example.com"))
    (with-test-store ()
-     (let ((contents (generate-.sh "dummy")))
+     (let ((contents (generate-.sh *dummy-asset*)))
        (assert-that contents
                     (contains-string "https://example.com/artifact/${VERSION}dummy-linux"))))))
 
@@ -44,7 +46,7 @@
                                      :cdn "https://cdn.example.com"
                                      :domain "https://example.com"))
    (with-test-store ()
-     (let ((contents (generate-.sh "dummy")))
+     (let ((contents (generate-.sh *dummy-asset*)))
        (assert-that contents
                     (contains-string "https://cdn.example.com/artifact/${VERSION}dummy-linux")
                     (is-not (contains-string "https://example.com/artifact/")))))))
