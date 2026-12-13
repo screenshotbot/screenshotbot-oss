@@ -164,6 +164,11 @@ object on prod, other screenshotbot.io will reject it.")))
        (when (assoc-value resp :error)
          (error "oauth error: ~s" (assoc-value resp :error--description)))
 
+       ;; TODO: the id-token contains the email and name, so
+       ;; technically we don't need to block on the user-info request
+       ;; to complete the login flow. The user-info can still be
+       ;; useful for getting the picture though, but that can go in
+       ;; the background.(P198)
        (verify-nonce (assoc-value resp :id--token) nonce)
 
        (flet ((v (x) (assoc-value resp x)))
