@@ -9,6 +9,7 @@
         #:fiveam-matchers
         #:fiveam)
   (:import-from #:screenshotbot/assets
+                #:abstract-asset
                 #:generate-.sh
                 #:define-platform-asset)
   (:import-from #:screenshotbot/testing
@@ -22,7 +23,11 @@
 
 (util/fiveam:def-suite)
 
-(define-platform-asset "dummy")
+(defclass dummy-asset (abstract-asset)
+  ())
+
+(define-platform-asset "dummy" (make-instance 'dummy-asset))
+
 
 (test generate-.sh-uses-domain
   (with-installation (:installation (make-instance

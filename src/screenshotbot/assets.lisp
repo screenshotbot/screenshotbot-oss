@@ -165,9 +165,15 @@ rm -f \"$HOME/screenshotbot/recorder.lwheap\" # old file
 rm -f $ARCHIVE
 "))))
 
+(defclass abstract-asset ()
+  ((name :initarg :name
+         :reader asset-name)))
 
-(defmacro define-platform-asset (name)
-  (let ((generate-fn (intern (format nil "GENERATE-~a-PLATFORM-ASSETS" (str:upcase name)))))
+(defclass recorder-asset (abstract-asset)
+  ())
+
+(defmacro define-platform-asset (name asset)
+  (let* ((generate-fn (intern (format nil "GENERATE-~a-PLATFORM-ASSETS" (str:upcase name)))))
    `(progn
       (defhandler (nil :uri ,(format nil "/~a.sh" name)) ()
         (setf (hunchentoot:content-type*) "application/x-sh")
@@ -183,8 +189,11 @@ rm -f $ARCHIVE
         (hunchentoot:redirect
          (artifact-link ,(format nil "~a-win.exe" name) :cdn t))))))
 
-;; (call-hooks "recorder-linux")
-(define-platform-asset "recorder")
+(defvar *recorder-asset*
+  (make-instance 'recorder-asset
+                 :name "recorder"))
+
+(define-platform-asset "recorder" *recorder-asset*)
 
 (defhandler (recorder-incorrect :uri "/recorder") ()
   (setf (hunchentoot:return-code*) 404)
