@@ -8,6 +8,7 @@
   (:use #:cl
         #:fiveam)
   (:import-from #:screenshotbot/dashboard/reports
+                #:warmup-changes-if-we-can
                 #:%render-sorted-by-changes
                 #:report-page
                 #:render-acceptable-history
@@ -72,7 +73,7 @@
     (with-test-user (:company company :user user
                      :logged-in-p t)
       (let ((report (make-instance 'report)))
-       (&body)))))
+        (&body)))))
 
 (test submit-share-report
   (with-fixture state ()
@@ -106,16 +107,17 @@
        (render-acceptable-history acceptable)))))
 
 (def-fixture report-page (&key (logged-in-p t))
-  (with-test-store ()
-    (with-test-user (:user user :company company :logged-in-p logged-in-p)
-     (let* ((channel (make-instance 'channel :company company :name "bleh"))
-            (run1 (make-recorder-run :company company :channel channel))
-            (run2 (make-recorder-run :company company :channel channel))
-            (report (make-instance 'report
-                                   :title "1 changes"
-                                   :run run1
-                                   :previous-run run2)))
-       (&body)))))
+  (cl-mock:with-mocks ()
+   (with-test-store ()
+     (with-test-user (:user user :company company :logged-in-p logged-in-p)
+       (let* ((channel (make-instance 'channel :company company :name "bleh"))
+              (run1 (make-recorder-run :company company :channel channel))
+              (run2 (make-recorder-run :company company :channel channel))
+              (report (make-instance 'report
+                                     :title "1 changes"
+                                     :run run1
+                                     :previous-run run2)))
+         (&body))))))
 
 (test report-page-happy-path ()
   (with-fixture report-page ()
@@ -153,6 +155,9 @@
 
 (screenshot-test image-processing-is-not-complete-yet
   (with-fixture report-page ()
+    (cl-mock:if-called 'warmup-changes-if-we-can
+                       (lambda (changes)
+                         (declare (ignore changes))))
     (let* ((im1 (make-image :pathname
                             (asdf:system-relative-pathname :screenshotbot "dashboard/fixture/image.png")))
            (im2 (make-image :pathname

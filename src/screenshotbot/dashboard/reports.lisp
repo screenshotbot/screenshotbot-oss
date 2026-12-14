@@ -82,6 +82,9 @@
   (:import-from #:screenshotbot/dashboard/share
                 #:with-share
                 #:with-expiration-validation)
+  (:import-from #:nursery/timers
+                #:timed-out-error
+                #:run-with-timeout)
   (:export #:report-page #:report-link
            #:shared-report-page)
   (:local-nicknames (#:diff-report #:screenshotbot/diff-report)))
@@ -413,67 +416,82 @@
     (with-report-login (report)
       (%render-sorted-by-changes report))))
 
+(defun change-to-comparison (change &key (only-cached-p t))
+  (find-image-comparison-on-images
+   (screenshot-image (diff-report:before change))
+   (screenshot-image (diff-report:after change))
+   :only-cached-p only-cached-p))
+
+(defun warmup-changes-if-we-can (changes)
+  (handler-case
+      (run-with-timeout
+       (lambda ()
+         (loop for change in (alexandria:shuffle (copy-list changes))
+               do
+                  ;; Try to see if we can build all the changes
+                  (change-to-comparison change :only-cached-p nil)
+                  (nursery:checkpoint)))
+       :timeout 15)
+    (timed-out-error ()
+      (values))))
+
 (defmethod %render-sorted-by-changes ((report report))
-  (flet ((change-to-comparison (change)
-           (find-image-comparison-on-images
-            (screenshot-image (diff-report:before change))
-            (screenshot-image (diff-report:after change))
-            :only-cached-p t)))
-    (let* ((diff-report (report-diff-report report))
-           (changes (diff-report:diff-report-changes diff-report))
-           (comparisons (loop for change in changes
-                              collect (change-to-comparison change))))
-      (cond
-        ((remove-if-not #'null comparisons)
-         <sorted-template report=report >
-           <div class= "alert alert-danger mt-2">
-             Image processing for this report is not complete yet, so we're unable to show you
-             the changes sorted by difference. Please refresh in a few minutes.
-           </div>
-         </sorted-template>)
-        ((some (alexandria:compose #'null #'image-comparison-difference-value) comparisons)
-         (Warn "comparison for older reports")
-         <sorted-template report=report >
-           <div class= "alert alert-danger mt-2">
-             We were unable to generate the report, probably because this is an older report. Please contact support@screenshotbot.io if you think this is an error.
-           </div>
-         </sorted-template>)
-        (t
-         (let ((changes (sort (copy-list changes)
-                              #'>
-                              :key (lambda (change)
-                                     (image-comparison-difference-value
-                                      (change-to-comparison change))))))
-           <sorted-template report=report >
-             ,(paginated
-                (lambda (change index)
-                  (let ((key (screenshot-key (diff-report:before change))))
-                   (render-change-group
-                    (make-instance 'diff-report:group
-                                   :title
-                                   <div>
-                                     <h4 class= "screenshot-title"><span class= "index">,(1+ index)</span> ,(screenshot-name key) <tt class= "text-small" >,(format nil "~1,4f"(image-comparison-difference-value (change-to-comparison change))) </tt>
+  (let* ((diff-report (report-diff-report report))
+         (changes (diff-report:diff-report-changes diff-report)))
+    (warmup-changes-if-we-can changes)
+    (let ((comparisons (loop for change in changes
+                             collect (change-to-comparison change))))
+     (cond
+       ((remove-if-not #'null comparisons)
+        <sorted-template report=report >
+          <div class= "alert alert-danger mt-2">
+            Image processing for this report is not complete yet, so we're unable to show you
+            the changes sorted by difference. Please refresh in a few minutes.
+          </div>
+        </sorted-template>)
+       ((some (alexandria:compose #'null #'image-comparison-difference-value) comparisons)
+        (Warn "comparison for older reports")
+        <sorted-template report=report >
+          <div class= "alert alert-danger mt-2">
+            We were unable to generate the report, probably because this is an older report. Please contact support@screenshotbot.io if you think this is an error.
+          </div>
+        </sorted-template>)
+       (t
+        (let ((changes (sort (copy-list changes)
+                             #'>
+                             :key (lambda (change)
+                                    (image-comparison-difference-value
+                                     (change-to-comparison change))))))
+          <sorted-template report=report >
+          ,(paginated
+            (lambda (change index)
+              (let ((key (screenshot-key (diff-report:before change))))
+                (render-change-group
+                 (make-instance 'diff-report:group
+                                :title
+                                <div>
+                                  <h4 class= "screenshot-title"><span class= "index">,(1+ index)</span> ,(screenshot-name key) <tt class= "text-small" >,(format nil "~1,4f"(image-comparison-difference-value (change-to-comparison change))) </tt>
 
-                                     <explain>
-                                       We use the Root-Mean-Squared-Error to compute this difference. This might not
-                                       correspond to whether or not this is a regression. Many real regressions
-                                       have small RMSE values.
-                                     </explain>
+                                    <explain>
+                                      We use the Root-Mean-Squared-Error to compute this difference. This might not
+                                      correspond to whether or not this is a regression. Many real regressions
+                                      have small RMSE values.
+                                    </explain>
 
-                                   </h4>
-                                   </div>
-                                   
-                                   
-                                   :items (list
-                                           (make-instance 'diff-report:group-item
-                                                          :subtitle nil
-                                                          :actual-item change)))
-                    (report-run report)
-                    (format nil "/report/:oid" (oid report)))))
-                :infinite-scroll t
-                :pass-index-p t
-                :items changes)
-           </sorted-template>)
-         )))))
+                                  </h4>
+                                </div>
+                                 
+                                 
+                                :items (list
+                                        (make-instance 'diff-report:group-item
+                                                       :subtitle nil
+                                                       :actual-item change)))
+                 (report-run report)
+                 (format nil "/report/:oid" (oid report)))))
+            :infinite-scroll t
+            :pass-index-p t
+            :items changes)
+          </sorted-template>)
+        )))))
 
 
