@@ -320,8 +320,8 @@ too old to compute it."
 (defclass image-comparison-subsystem ()
   ())
 
-(defconstant +snapshot-version+ 2
-  "Version 2 adds CHANGED-ROWS.")
+(defconstant +snapshot-version+ 3
+  "Version 2 adds CHANGED-ROWS. Version 3 adds DIFFERENCE-VALUE.")
 
 (defun gc-comparisons ()
   (fset:do-set (var *stored-cache*)
@@ -360,7 +360,8 @@ too old to compute it."
                   (unless (and (typep changed-rows 'store-object)
                                (object-destroyed-p changed-rows))
                     changed-rows))
-                output)))
+                output)
+               (encode (image-comparison-difference-value obj) output)))
       (fset:do-set (next stored-cache)
         (write-single next)))))
 
@@ -390,7 +391,9 @@ and returns the list of TRANSIENT-IMAGE-COMPARISONs."
                                                (1 t)
                                                (0 nil))
                                 :changed-rows (when (>= version 2)
-                                                (decode stream)))))
+                                                (decode stream))
+                                :difference-value (when (>= version 3)
+                                                    (decode stream)))))
           (loop for i from 0 below size
                 for obj = (read-single)
                 ;; When we copy this snapshot to

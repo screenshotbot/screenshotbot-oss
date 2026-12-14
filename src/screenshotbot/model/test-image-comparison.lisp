@@ -254,7 +254,8 @@ to be doing image processing during the request."
       (with-test-store (:dir dir)
         (let ((im1 (make-image-comparison :before "foo" :after "bar"
                                           :result "car"
-                                          :changed-rows "dar"))
+                                          :changed-rows "dar"
+                                          :difference-value 0.25d0))
               (im2 (make-image-comparison :before "foo1" :after "bar1"
                                           :result "car1")))
           (util:safe-snapshot)
@@ -268,6 +269,10 @@ to be doing image processing during the request."
                    (image-comparison-changed-rows (fset:least *stored-cache*))))
         (is (equal nil
                    (image-comparison-changed-rows (fset:greatest *stored-cache*))))
+        (is (eql 0.25d0
+                 (image-comparison-difference-value (fset:least *stored-cache*))))
+        (is (equal nil
+                   (image-comparison-difference-value (fset:greatest *stored-cache*))))
         (is (equal "foo1"
                    (image-comparison-before (fset:greatest *stored-cache*))))))))
 
@@ -298,6 +303,29 @@ was added."
       (is (equal '(t nil) (mapcar #'identical-p objs)))
       (is (equal '(nil nil) (mapcar #'image-comparison-changed-rows objs))))))
 
+(def-easy-macro with-v2-snapshot (&binding pathname &fn fn)
+  "Writes a snapshot in the version 2 format, from before
+DIFFERENCE-VALUE was added."
+  (uiop:with-temporary-file (:pathname pathname :stream output
+                             :element-type '(unsigned-byte 8))
+    (encode 2 output)
+    (encode 1 output)
+    (encode "foo" output)
+    (encode "bar" output)
+    (encode "car" output)
+    (encode 0 output)
+    (encode "dar" output)
+    (finish-output output)
+    (fn pathname)))
+
+(test can-read-v2-snapshot
+  (with-v2-snapshot (pathname)
+    (let ((obj (first (read-snapshot pathname))))
+      (is (equal "foo" (image-comparison-before obj)))
+      (is (equal "car" (image-comparison-result obj)))
+      (is (equal "dar" (image-comparison-changed-rows obj)))
+      (is (equal nil (image-comparison-difference-value obj))))))
+
 (test write-and-read-snapshot-with-changed-rows
   (uiop:with-temporary-file (:pathname pathname)
     (write-snapshot pathname
@@ -305,8 +333,10 @@ was added."
                      (make-instance 'transient-image-comparison
                                     :before "foo" :after "bar" :result "car"
                                     :identical-p t
-                                    :changed-rows "dar")))
+                                    :changed-rows "dar"
+                                    :difference-value 0.5d0)))
     (let ((obj (first (read-snapshot pathname))))
+      (is (eql 0.5d0 (image-comparison-difference-value obj)))
       (is (equal "foo" (image-comparison-before obj)))
       (is (equal "car" (image-comparison-result obj)))
       (is-true (identical-p obj))
