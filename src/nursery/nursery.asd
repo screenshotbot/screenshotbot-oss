@@ -13,10 +13,12 @@
   :depends-on (:bordeaux-threads
                :easy-macros
                :trivial-backtrace)
-  :components ((:file "nursery")))
+  :components ((:file "nursery")
+               (:file "timers")))
 
 (defsystem :nursery/tests
   :serial t
   :depends-on (:nursery
                :fiveam)
-  :components ((:file "test-nursery")))
+  :components ((:file "test-nursery")
+               (:file "test-timers")))
