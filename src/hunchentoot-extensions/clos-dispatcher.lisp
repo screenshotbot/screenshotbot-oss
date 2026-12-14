@@ -53,7 +53,6 @@ returned NIL or didn't care about the return value."
     input))
 
 (defmethod dispatch-clos-request ((self clos-dispatcher) dispatcher)
-  (setf (hunchentoot:header-out "X-clos-acceptor") "1")
   (%normalize (funcall dispatcher self)))
 
 (defmethod hunchentoot:acceptor-dispatch-request ((self clos-dispatcher) request)
