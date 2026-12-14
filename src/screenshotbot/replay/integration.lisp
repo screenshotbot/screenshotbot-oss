@@ -230,8 +230,9 @@ accessing the urls or sitemap slot."
           collect sym into symbols
         if sym
           collect value into values
-        finally (progv symbols values
-                  (funcall fn))))
+        finally (return
+                  (progv symbols values
+                    (funcall fn)))))
 
 (defclass replay-run-context (run-context:default-flags-run-context
                               run-context:run-context)

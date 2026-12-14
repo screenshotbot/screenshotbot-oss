@@ -531,6 +531,11 @@ overflows the stack of the test thread."
       (setf result :pass))
     (is (eql :pass result))))
 
+(test with-sdk-flags-returns-the-body-value
+  (is (eql :result
+           (with-sdk-flags (:flags `((:metadata . "foobar")))
+             :result))))
+
 (test with-sdk-flags-unknown-flag
   (let (result)
     (with-sdk-flags (:flags `((:unknown-flag . "foobar")
