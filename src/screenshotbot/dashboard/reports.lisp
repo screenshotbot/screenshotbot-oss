@@ -487,7 +487,7 @@
                                                        :subtitle nil
                                                        :actual-item change)))
                  (report-run report)
-                 (format nil "/report/:oid" (oid report)))))
+                 (format nil "/report/~a" (oid report)))))
             :infinite-scroll t
             :pass-index-p t
             :items changes)

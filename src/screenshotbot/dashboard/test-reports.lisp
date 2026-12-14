@@ -204,6 +204,10 @@
         (assert-that
          (markup:write-html res)
          (does-not (contains-string "not complete")))
+        (assert-that
+         (markup:write-html res)
+         (contains-string (format nil "/report/~a/image/" (oid report)))
+         (does-not (contains-string "/report/:oid")))
         res))))
 
 (screenshot-test report-page-happy-path-2
