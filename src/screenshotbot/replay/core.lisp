@@ -166,6 +166,9 @@ SDK flags and the branch/commit fields above."))
   (when (slot-boundp self 'run-context)
     (slot-value self 'run-context)))
 
+(defmethod (setf snapshot-request-run-context) (value (self snapshot-request))
+  (setf (slot-value self 'run-context) value))
+
 (defmethod work-branch ((self snapshot-request))
   ;; Requests from older SDKs are restored with cl-store, which
   ;; doesn't run the initforms, so this slot might be unbound.

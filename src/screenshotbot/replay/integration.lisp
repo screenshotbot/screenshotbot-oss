@@ -109,6 +109,7 @@
                     (#:sdk #:screenshotbot/sdk/sdk)
                     (#:flags #:screenshotbot/sdk/flags))
   (:export
+   #:fill-run-context
    #:sitemap
    #:run
    #:original-request
@@ -253,6 +254,32 @@ replay jobs, in which case we default the main branch to master."
                  :merge-base (when request (replay:merge-base request))
                  :main-branch-hash (when request (replay:branch-hash request))
                  :work-branch (when request (replay:work-branch request))))
+
+(defun fill-run-context (request)
+  "Ensures the SNAPSHOT-REQUEST REQUEST has a run-context, and returns it.
+
+If the SDK didn't send one, we create it from the rest of the request,
+along with the SDK flags it was sent with, the same way
+MAKE-REPLAY-RUN-CONTEXT does."
+  (or
+   (replay:snapshot-request-run-context request)
+   (setf (replay:snapshot-request-run-context request)
+         (let ((flags:*pull-request* (replay:pull-request request))
+               (flags:*main-branch* (replay:main-branch request))
+               (flags:*repo-url* (replay:repo-url request)))
+           (with-sdk-flags (:flags (snapshot-request-sdk-flags request))
+             (run-context:run-context-to-dto
+              (make-instance 'replay-run-context
+                             :repo-url (replay:repo-url request)
+                             :channel (replay:channel-name request)
+                             :productionp t
+                             :main-branch (or (replay:main-branch request)
+                                              "master")
+                             :repo-clean-p t
+                             :commit-hash (replay:commit request)
+                             :merge-base (replay:merge-base request)
+                             :main-branch-hash (replay:branch-hash request)
+                             :work-branch (replay:work-branch request))))))))
 
 (defun process-results (run results
                         &key (engine *engine*))

@@ -8,6 +8,7 @@
   (:use #:cl
         #:fiveam)
   (:import-from #:screenshotbot/replay/integration
+                #:fill-run-context
                 #:with-sdk-flags
                 #:all-screenshots
                 #:process-results
@@ -623,3 +624,55 @@ keyword args make-run was called with."
           (is (equal "456" (screenshotbot/sdk/run-context:phabricator-diff-id run-context)))
           (is (equal "main" (main-branch run-context))))
         (is (eql nil (getf (funcall make-run-args) :periodic-job-p)))))))
+
+(test fill-run-context-keeps-the-sdk-run-context
+  (let* ((run-context (make-instance 'screenshotbot/sdk/run-context:run-context-dto
+                                     :channel "from-sdk"))
+         (request (make-instance 'snapshot-request
+                                 :channel-name "foo"
+                                 :run-context run-context)))
+    (is (eql run-context (fill-run-context request)))
+    (is (eql run-context (screenshotbot/replay/core:snapshot-request-run-context request)))))
+
+(test fill-run-context-from-request-fields
+  (let* ((request (make-instance 'snapshot-request
+                                 :channel-name "foo"
+                                 :repo-url "https://github.com/foo/bar"
+                                 :pull-request "https://github.com/foo/bar/pull/1"
+                                 :commit "abcd"
+                                 :merge-base "ef01"
+                                 :branch-hash "2345"
+                                 :work-branch "feature"))
+         (run-context (fill-run-context request)))
+    (is (typep run-context 'screenshotbot/sdk/run-context:run-context-dto))
+    (is (eql run-context (screenshotbot/replay/core:snapshot-request-run-context request)))
+    (is (equal "foo" (screenshotbot/sdk/run-context:channel run-context)))
+    (is (equal "https://github.com/foo/bar" (screenshotbot/sdk/run-context:repo-url run-context)))
+    (is (equal "https://github.com/foo/bar/pull/1"
+               (screenshotbot/sdk/run-context:pull-request-url run-context)))
+    (is (equal "master" (main-branch run-context)))
+    (is (equal "abcd" (screenshotbot/sdk/run-context:commit-hash run-context)))
+    (is (equal "ef01" (screenshotbot/sdk/run-context:merge-base run-context)))
+    (is (equal "2345" (screenshotbot/sdk/run-context:main-branch-hash run-context)))
+    (is (equal "feature" (screenshotbot/sdk/run-context:work-branch run-context)))
+    (is (eql t (screenshotbot/sdk/run-context:productionp run-context)))
+    (is (eql t (screenshotbot/sdk/run-context:repo-clean-p run-context)))))
+
+(test fill-run-context-uses-sdk-flags
+  (let* ((request (make-instance 'snapshot-request
+                                 :channel-name "foo"
+                                 :main-branch "main"
+                                 :sdk-flags `((:phabricator-diff-id . "456"))))
+         (run-context (fill-run-context request)))
+    (is (equal "456" (screenshotbot/sdk/run-context:phabricator-diff-id run-context)))
+    (is (equal "main" (main-branch run-context)))))
+
+(test fill-run-context-on-request-from-older-sdk
+  (let ((request (make-instance 'snapshot-request
+                                :channel-name "foo")))
+    ;; cl-store'd requests from older SDKs leave newer slots unbound
+    (slot-makunbound request 'screenshotbot/replay/core::run-context)
+    (slot-makunbound request 'screenshotbot/replay/core::work-branch)
+    (let ((run-context (fill-run-context request)))
+      (is (equal "foo" (screenshotbot/sdk/run-context:channel run-context)))
+      (is (eql nil (screenshotbot/sdk/run-context:work-branch run-context))))))
