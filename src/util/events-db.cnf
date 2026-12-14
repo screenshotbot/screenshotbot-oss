@@ -1,0 +1,10 @@
+# MariaDB Connector/C options for connecting to the events database
+# (events.screenshotbot.io) over TLS. Loaded through clsql's
+# :read-default-file option, see util/events:tls-connection-options.
+#
+# ssl-verify-server-cert turns on TLS and checks both the issuer and
+# that the certificate matches the host name we connect to, so the
+# connection spec must use events.screenshotbot.io, not an IP address.
+[client]
+ssl-ca = /etc/ssl/certs/ca-certificates.crt
+ssl-verify-server-cert

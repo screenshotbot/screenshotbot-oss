@@ -28,7 +28,8 @@
    #:event-engine
    #:with-tracing
    #:db-engine
-   #:push-counter-event))
+   #:push-counter-event
+   #:tls-connection-options))
 (in-package :util/events)
 
 (defvar *events* nil)
@@ -62,6 +63,17 @@
    (created-at
     :accessor created-at
     :initform (local-time:now))))
+
+;; Resolved when this file is loaded, so delivered images keep the
+;; path. Production builds and runs from the same directory.
+(defparameter *tls-cnf-file*
+  (asdf:system-relative-pathname :util/events "events-db.cnf"))
+
+(defun tls-connection-options ()
+  "Options for a :mysql connection spec, to be passed as its sixth
+element, that make the connection use TLS and verify the server's
+certificate and host name. See events-db.cnf."
+  `((:read-default-file . ,(namestring *tls-cnf-file*))))
 
 (def-easy-macro with-db (&binding db engine &fn fn)
   (let ((db (clsql:connect (connection-spec engine)

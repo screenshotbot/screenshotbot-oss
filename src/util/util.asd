@@ -444,7 +444,8 @@
                :util.misc
                :util/atomics
                :atomics)
-  :components ((:file "events")))
+  :components ((:static-file "events-db.cnf")
+               (:file "events")))
 
 (defsystem :util/gcloud
   :serial t

@@ -23,6 +23,7 @@
                 #:insert-events
                 #:with-db
                 #:push-event
+                #:tls-connection-options
                 #:db-engine)
   (:import-from #:fiveam-matchers/has-length
                 #:has-length)
@@ -186,3 +187,12 @@
     (is (equal
          "2026-04-05 18:16:26.000"
          (format-ts time)))))
+
+(test tls-connection-options
+  (let ((options (tls-connection-options)))
+    (assert-that (mapcar #'car options)
+                 (contains :read-default-file))
+    (is (equal (uiop:read-file-string
+                (asdf:system-relative-pathname :util/events "events-db.cnf"))
+               (uiop:read-file-string
+                (cdr (assoc :read-default-file options)))))))
