@@ -117,14 +117,13 @@ per company.
 `replay:snapshot-request` — snapshot + channel name, repo URL, main
 branch, branch hash, commit, merge-base, pull-request URL, browser
 configs (default: desktop Chrome 1280x800 + an emulated Nexus), and the
-current SDK flag values. The request is JSON encoded and POSTed to
-`/api/replay/schedule-json`. (The snapshot's `tmpdir` slot is nilled out
-first; it's client-local and not serializable.) The older cl-store based
-`/api/replay/schedule` endpoint has been retired and now always errors.
+current SDK flag values. The request is serialized with `cl-store` and
+POSTed to `/api/replay/schedule`. (The snapshot's `tmpdir` slot is nilled
+out first; it's client-local and not serializable.)
 
-The server handler (`pro/blobs.lisp`, `schedule-snapshot-from-json`):
+The server handler (`pro/blobs.lisp`, `schedule-snapshot`):
 
-1. Decodes the JSON request, dropping any SDK flags.
+1. Deserializes the request (cl-store, or JSON if the content-type says so).
 2. **Re-points the snapshot's `tmpdir` at the company blob store.** This is
    the key trick: the asset paths inside the snapshot are just
    `<hash>.<type>` names, and since Phase 2 put those exact files in the

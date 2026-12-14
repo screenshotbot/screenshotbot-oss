@@ -117,6 +117,13 @@
              thread))
      remote-run)))
 
+(defun actually-run-serialized (serialized-run &rest args)
+  (let ((stream (flexi-streams:make-in-memory-input-stream serialized-run)))
+    (let ((run (cl-store:restore stream)))
+      (unwind-protect
+           (apply #'actually-run run args))
+      "done")))
+
 (defun update-remote-run (run)
   (assert (not (donep run)))
   (assert (not (str:emptyp (remote-oid run))))
