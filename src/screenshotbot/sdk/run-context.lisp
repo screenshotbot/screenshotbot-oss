@@ -22,6 +22,8 @@
                 #:ext-json-serializable-class)
   (:export
    #:run-context
+   #:run-context-dto
+   #:run-context-to-dto
    #:flags-run-context
    #:main-branch
    #:pull-request-url

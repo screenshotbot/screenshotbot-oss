@@ -261,40 +261,42 @@ replay jobs, in which case we default the main branch to master."
       (let* ((api-key (make-transient-key :user (user run)
                                           :company (company run)))
              (request (integration:original-request run)))
-        ;; There are two situations we could be here: we could be
-        ;; here from the static website code from the SDK, or we
-        ;; could be here from the web based replay jobs. We need
-        ;; to set the flags manually for the web-based replay
-        ;; jobs, but for the static website code, the
-        ;; `with-sdk-flags` will propagate the flags.
-        (cond
-          ((gk:check :fixed-run-context (company run))
-           (error "unimplemented"))
-          (t
-           (let ((flags:*pull-request* (?. replay:pull-request request))
-                 (flags:*main-branch* (?. replay:main-branch request))
-                 (flags:*repo-url* (?. replay:repo-url request)))
-             (with-sdk-flags (:flags (?. snapshot-request-sdk-flags request))
-               (let ((api-context (make-instance 'api-context
-                                                 :key (api-key-key api-key)
-                                                 :secret (api-key-secret-key api-key)
-                                                 :hostname (host run)
-                                                 :engine engine)))
-                 (with-reused-ssl ((engine api-context))
-                   (let ((images
-                           ;; In this case it's not really uploading, we
-                           ;; should not depend on this method and just
-                           ;; construct the dto objects directly.
-                           (sdk:upload-image-directory api-context results)))
-                     (log:debug "Creating run")
-                     ;; TODO: replace with put-run-with-run-context instead.
-                     (let ((run-context (make-replay-run-context run request)))
+        (flet ((%make-run (run-context &key periodic-job-p)
+                 (let ((api-context (make-instance 'api-context
+                                                   :key (api-key-key api-key)
+                                                   :secret (api-key-secret-key api-key)
+                                                   :hostname (host run)
+                                                   :engine engine)))
+                   (with-reused-ssl ((engine api-context))
+                     (let ((images
+                             ;; In this case it's not really uploading, we
+                             ;; should not depend on this method and just
+                             ;; construct the dto objects directly.
+                             (sdk:upload-image-directory api-context results)))
+                       (log:debug "Creating run")
+                       ;; TODO: replace with put-run-with-run-context instead.
                        (sdk:make-run
                         api-context
                         images
                         :run-context run-context
                         :repo (make-instance 'null-repo)
-                        :periodic-job-p (or (not request) (str:emptyp (replay:commit request)))))))))))))
+                        :periodic-job-p periodic-job-p))))))
+          ;; There are three situations we could be here: the SDK sent
+          ;; us its run-context, in which case we use it as is; or
+          ;; we're here from the static website code in an older SDK,
+          ;; or from the web based replay jobs. We need to set the
+          ;; flags manually for the web-based replay jobs, but for the
+          ;; older static website code, the `with-sdk-flags` will
+          ;; propagate the flags.
+          (a:if-let ((run-context (?. replay:snapshot-request-run-context request)))
+            (%make-run run-context
+                       :periodic-job-p (str:emptyp (run-context:commit-hash run-context)))
+            (let ((flags:*pull-request* (?. replay:pull-request request))
+                  (flags:*main-branch* (?. replay:main-branch request))
+                  (flags:*repo-url* (?. replay:repo-url request)))
+              (with-sdk-flags (:flags (?. snapshot-request-sdk-flags request))
+                (%make-run (make-replay-run-context run request)
+                           :periodic-job-p (or (not request) (str:emptyp (replay:commit request)))))))))
     (retry-process-results ()
       (process-results run results))))
 

@@ -6,6 +6,8 @@
 
 (defpackage :screenshotbot/replay/core
   (:use #:cl)
+  (:import-from #:screenshotbot/sdk/run-context
+                #:run-context-dto)
   (:import-from #:json-mop
                 #:json-serializable
                 #:json-serializable-class)
@@ -76,6 +78,7 @@
    #:commit
    #:work-branch
    #:snapshot-request-sdk-flags
+   #:snapshot-request-run-context
    #:branch-hash
    #:request-counter
    #:call-with-request-counter
@@ -147,8 +150,21 @@
    (work-branch :initarg :work-branch
                 :json-key "workBranch"
                 :json-type (or null :string)
-                :initform nil))
+                :initform nil)
+   (run-context :initarg :run-context
+                :json-key "runContext"
+                :json-type (or null run-context-dto)
+                :initform nil
+                :documentation "The run-context as the SDK computed it. When
+present, the server uses it as is to create the run, and ignores the
+SDK flags and the branch/commit fields above."))
   (:metaclass ext-json-serializable-class))
+
+(defmethod snapshot-request-run-context ((self snapshot-request))
+  ;; Requests from older SDKs are restored with cl-store, which
+  ;; doesn't run the initforms, so this slot might be unbound.
+  (when (slot-boundp self 'run-context)
+    (slot-value self 'run-context)))
 
 (defmethod work-branch ((self snapshot-request))
   ;; Requests from older SDKs are restored with cl-store, which

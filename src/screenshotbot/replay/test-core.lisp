@@ -18,6 +18,7 @@
                 #:blacklisted-domain
                 #:blacklisted-domain-p
                 #:snapshot-request
+                #:snapshot-request-run-context
                 #:work-branch
                 #:http-header-value
                 #:http-header-name
@@ -496,6 +497,45 @@ background: url(   shttps://google.com?f=1   )
                                    :work-branch "main")
                     p)
     (is (equal "main" (work-branch (cl-store:restore p))))))
+
+(test run-context-of-request-from-older-sdk
+  (let ((request (make-instance 'snapshot-request)))
+    (is (eql nil (snapshot-request-run-context request)))
+    (slot-makunbound request 'screenshotbot/replay/core::run-context)
+    (is (eql nil (snapshot-request-run-context request)))))
+
+(test run-context-survives-json
+  (let* ((request (make-instance
+                   'snapshot-request
+                   :channel-name "bleh"
+                   :browser-configs nil
+                   :run-context (make-instance
+                                 'screenshotbot/sdk/run-context:run-context-dto
+                                 :channel "bleh"
+                                 :phabricator-diff-id "123"
+                                 :commit-hash "abcd"
+                                 :repo-clean-p t
+                                 :pixel-tolerance 2
+                                 :shard-spec (make-instance 'screenshotbot/api/model:shard-spec
+                                                            :key "build-1"
+                                                            :number 0
+                                                            :count 2))))
+         (decoded (decode-json (encode-json request) 'snapshot-request))
+         (run-context (snapshot-request-run-context decoded)))
+    (is (typep run-context 'screenshotbot/sdk/run-context:run-context))
+    (is (equal "123" (screenshotbot/sdk/run-context:phabricator-diff-id run-context)))
+    (is (equal "abcd" (screenshotbot/sdk/run-context:commit-hash run-context)))
+    (is (eql 2 (screenshotbot/sdk/run-context:pixel-tolerance run-context)))
+    (is (eql nil (screenshotbot/sdk/run-context:compare-threshold run-context)))
+    (is (equal "build-1" (screenshotbot/api/model:shard-spec-key
+                          (screenshotbot/sdk/run-context:shard-spec run-context))))))
+
+(test no-run-context-in-json
+  (let ((request (make-instance 'snapshot-request
+                                :channel-name "bleh"
+                                :browser-configs nil)))
+    (is (eql nil (snapshot-request-run-context
+                  (decode-json (encode-json request) 'snapshot-request))))))
 
 ;; TODO: these tests all hit the network!
 

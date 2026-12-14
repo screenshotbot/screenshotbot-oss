@@ -667,6 +667,7 @@
                :drakma
                :json-mop
                :core.installation
+               :screenshotbot.sdk/library
                :alexandria)
   :components ((:module "replay"
                 :serial t

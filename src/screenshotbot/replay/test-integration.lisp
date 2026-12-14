@@ -567,3 +567,54 @@ overflows the stack of the test thread."
                  run
                  (make-instance 'snapshot-request
                                 :work-branch "main")))))))
+
+(defun capture-make-run ()
+  "Mocks out sdk:make-run, and returns a function that returns the
+keyword args make-run was called with."
+  (let (args)
+    (cl-mock:if-called 'screenshotbot/sdk/sdk:upload-image-directory
+                       (lambda (&rest args)
+                         (declare (ignore args))
+                         nil))
+    (cl-mock:if-called 'screenshotbot/sdk/sdk:make-run
+                       (lambda (api-context images &rest rest)
+                         (declare (ignore api-context images))
+                         (setf args rest)))
+    (lambda () args)))
+
+(test process-results-uses-run-context-from-request
+  (with-fixture state (:host "localhost:9098")
+    (let* ((run-context (make-instance 'screenshotbot/sdk/run-context:run-context-dto
+                                       :channel "test-channel"
+                                       :phabricator-diff-id "123"
+                                       :commit-hash "abcd"))
+           (run (make-instance 'integration:run
+                               :company company
+                               :user user
+                               :host "localhost:9098"
+                               :channel "test-channel"
+                               :request (make-instance 'snapshot-request
+                                                       :sdk-flags `((:phabricator-diff-id . "456"))
+                                                       :run-context run-context))))
+      (let ((make-run-args (capture-make-run)))
+        (process-results run nil)
+        (is (eql run-context (getf (funcall make-run-args) :run-context)))
+        (is (eql nil (getf (funcall make-run-args) :periodic-job-p)))))))
+
+(test process-results-without-run-context-uses-sdk-flags
+  (with-fixture state (:host "localhost:9098")
+    (let* ((run (make-instance 'integration:run
+                               :company company
+                               :user user
+                               :host "localhost:9098"
+                               :channel "test-channel"
+                               :request (make-instance 'snapshot-request
+                                                       :main-branch "main"
+                                                       :commit "abcd"
+                                                       :sdk-flags `((:phabricator-diff-id . "456"))))))
+      (let ((make-run-args (capture-make-run)))
+        (process-results run nil)
+        (let ((run-context (getf (funcall make-run-args) :run-context)))
+          (is (equal "456" (screenshotbot/sdk/run-context:phabricator-diff-id run-context)))
+          (is (equal "main" (main-branch run-context))))
+        (is (eql nil (getf (funcall make-run-args) :periodic-job-p)))))))
