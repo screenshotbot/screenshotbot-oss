@@ -143,3 +143,54 @@ so widening it must not turn it off."
   (is-true (serves-get-p nil))
   ;; And an OPTIONS handler does not start swallowing GETs.
   (is-false (serves-get-p :options)))
+
+(defclass status-test-acceptor (secure-acceptor hunchentoot:acceptor)
+  ())
+
+(defun status-message (code &rest args)
+  (apply #'hunchentoot:acceptor-status-message hunchentoot:*acceptor* code args))
+
+(test status-message-does-not-leak-versions
+  (with-fake-request (:acceptor 'status-test-acceptor)
+    (setf (hunchentoot:header-out :location) "/foo")
+    (dolist (code (list hunchentoot:+http-moved-temporarily+
+                        hunchentoot:+http-moved-permanently+
+                        hunchentoot:+http-authorization-required+
+                        hunchentoot:+http-forbidden+
+                        hunchentoot:+http-not-found+
+                        hunchentoot:+http-bad-request+
+                        hunchentoot:+http-internal-server-error+
+                        hunchentoot:+http-service-unavailable+))
+      (let ((message (status-message code)))
+        (is (stringp message))
+        (is (not (search "Hunchentoot" message)) "~a: ~a" code message)
+        (is (not (search (lisp-implementation-type) message)) "~a: ~a" code message)
+        (is (not (search (lisp-implementation-version) message)) "~a: ~a" code message)
+        (is (not (search "localhost" message)) "~a: ~a" code message)))))
+
+(test status-message-does-not-show-the-error
+  (with-fake-request (:acceptor 'status-test-acceptor)
+    (let ((hunchentoot:*show-lisp-errors-p* t)
+          (hunchentoot:*show-lisp-backtraces-p* t))
+      (let ((message (status-message hunchentoot:+http-internal-server-error+
+                                     :error "secret-error-text"
+                                     :backtrace "secret-backtrace")))
+        (is (search "Internal Server Error" message))
+        (is (not (search "secret" message)))))))
+
+(test redirect-message-keeps-the-link
+  (with-fake-request (:acceptor 'status-test-acceptor)
+    (setf (hunchentoot:header-out :location) "/foo?a=1&b=<2>")
+    (is (search "<a href=\"/foo?a=1&amp;b=&lt;2&gt;\">here</a>"
+                (status-message hunchentoot:+http-moved-temporarily+)))))
+
+(test redirect-without-location
+  (with-fake-request (:acceptor 'status-test-acceptor)
+    (let ((message (status-message hunchentoot:+http-moved-temporarily+)))
+      (is (search "<h1>Moved Temporarily</h1>" message))
+      (is (not (search "<a" message))))))
+
+(test no-body-for-other-statuses
+  (with-fake-request (:acceptor 'status-test-acceptor)
+    (is (eql nil (status-message hunchentoot:+http-ok+)))
+    (is (eql nil (status-message hunchentoot:+http-not-modified+)))))

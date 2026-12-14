@@ -343,6 +343,42 @@ Apache log analysis tools.)"
     (t
      (call-next-method))))
 
+;; Replaces Hunchentoot's default status pages: the bodies of
+;; redirects and errors whose handler didn't produce its own content.
+;; Hunchentoot's pages end with a footer naming the Hunchentoot and
+;; Lisp versions, and with *SHOW-LISP-ERRORS-P* its 500 page shows the
+;; error text. These pages show neither (T2504). Acceptors that need a
+;; nicer page for some status (e.g. a 404 page) can still specialize
+;; on the status code.
+;;
+;; Keep this simple enough that it can't signal: if it does,
+;; Hunchentoot falls back to its own page, footer and all.
+(defmethod hunchentoot:acceptor-status-message ((acceptor secure-acceptor) http-status-code
+                                                &key &allow-other-keys)
+  (minimal-status-message http-status-code))
+
+(defun minimal-status-message (http-status-code)
+  (flet ((page (&optional (body ""))
+           (setf (hunchentoot:content-type*) "text/html; charset=utf-8")
+           (let ((reason (hunchentoot:escape-for-html
+                          (hunchentoot:reason-phrase http-status-code))))
+             (format nil "<html><head><title>~d ~a</title></head><body><h1>~a</h1>~a</body></html>"
+                     http-status-code reason reason body))))
+    (cond
+      ((member http-status-code (list hunchentoot:+http-moved-permanently+
+                                      hunchentoot:+http-moved-temporarily+))
+       (let ((location (hunchentoot:header-out :location)))
+         (page
+          (if location
+              (format nil "<p>The document has moved <a href=\"~a\">here</a>.</p>"
+                      (hunchentoot:escape-for-html location))
+              ""))))
+      ((<= 400 http-status-code)
+       (page))
+      (t
+       ;; Same as Hunchentoot: no body for other statuses.
+       nil))))
+
 (defmethod hunchentoot:acceptor-dispatch-request ((acceptor base-acceptor) request)
   (let ((response (call-next-method)))
     (cond
