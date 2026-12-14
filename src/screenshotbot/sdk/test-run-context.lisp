@@ -297,6 +297,32 @@ making sure that the doc is giving a good example."
     (is (typep dto 'run-context-dto))
     (is (equal "foo" (run-context:work-branch dto)))))
 
+(test dto-survives-json-with-defaults
+  (let* ((dto (make-instance 'run-context-dto
+                             :repo-clean-p nil))
+         (decoded (dto:decode-json (dto:encode-json dto) 'run-context-dto)))
+    (is (eql nil (run-context:repo-clean-p decoded)))
+    (is (eql nil (run-context:compare-threshold decoded)))
+    (is (eql nil (run-context:pixel-tolerance decoded)))
+    (is (eql nil (run-context:shard-spec decoded)))))
+
+(test dto-survives-json-with-values
+  (let* ((dto (make-instance 'run-context-dto
+                             :repo-clean-p t
+                             :compare-threshold 0.5
+                             :pixel-tolerance 2
+                             :phabricator-diff-id "123"
+                             :shard-spec (parse-shard-spec "build-1:0:2")))
+         (decoded (dto:decode-json (dto:encode-json dto) 'run-context-dto)))
+    (is (eql t (run-context:repo-clean-p decoded)))
+    (is (= 0.5 (run-context:compare-threshold decoded)))
+    (is (eql 2 (run-context:pixel-tolerance decoded)))
+    (is (equal "123" (run-context:phabricator-diff-id decoded)))
+    (let ((shard-spec (run-context:shard-spec decoded)))
+      (is (equal "build-1" (dto:shard-spec-key shard-spec)))
+      (is (eql 0 (dto:shard-spec-number shard-spec)))
+      (is (eql 2 (dto:shard-spec-count shard-spec))))))
+
 (test base-branch-is-read-from-the-env
   (with-fixture state ()
     (flet ((make (&rest args &key overrides &allow-other-keys)

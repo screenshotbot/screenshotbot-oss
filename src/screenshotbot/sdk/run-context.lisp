@@ -187,17 +187,17 @@
     (repo-clean-p :initarg :repo-clean-p
                   :reader repo-clean-p
                   :documentation "No initform!"
-                  :json-type :boolean
+                  :json-type :bool
                   :json-key "isClean")
     (compare-threshold :initarg :compare-threshold
                        :initform nil
                        :reader compare-threshold
-                       :json-type :number
+                       :json-type (or null :number)
                        :json-key "compareThreshold")
     (pixel-tolerance :initarg :pixel-tolerance
                      :initform nil
                      :reader pixel-tolerance
-                     :json-type :number
+                     :json-type (or null :number)
                      :json-key "pixelTolerance")
     (batch :initarg :batch
            :initform nil
@@ -208,7 +208,7 @@
                 :initform nil
                 :reader shard-spec
                 :documentation "A dto:shard-spec object indicating the shard"
-                :json-type (or null :string)
+                :json-type (or null dto:shard-spec)
                 :json-key "shardSpec")
     (metadata :initarg :metadata
               :initform nil
