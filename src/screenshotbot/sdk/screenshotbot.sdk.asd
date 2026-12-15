@@ -7,7 +7,7 @@
 
 (defsystem :screenshotbot.sdk/library
   :serial t
-  :version "2.19.3"
+  :version "2.19.4"
   :depends-on (:com.google.flag
                :pkg
                :quri

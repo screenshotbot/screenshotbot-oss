@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.19.4 - 2026-12-15
+
+### Changes
+
+- `--static-website` now schedules its Replay build through the JSON
+  endpoint (`/api/replay/schedule-json`) instead of the cl-store one,
+  and sends the run's run-context (channel, branches, pull request,
+  merge base, Phabricator diff ID and the rest of the SDK flags) with
+  the request. Servers older than this release still accept the
+  request, but ignore the run-context.
+
 ## 2.19.3 - 2026-11-25
 
 ### Changes
