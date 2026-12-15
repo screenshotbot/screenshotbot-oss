@@ -49,6 +49,8 @@
                 #:url-token
                 #:consume-ident-like-token)
   (:local-nicknames (#:a #:alexandria)
+                    (#:flags #:screenshotbot/sdk/flags)
+                    (#:run-context #:screenshotbot/sdk/run-context)
                     (#:dns-client #:org.shirakumo.dns-client))
   (:export
    #:rewrite-css-urls
@@ -79,6 +81,7 @@
    #:work-branch
    #:snapshot-request-sdk-flags
    #:snapshot-request-run-context
+   #:fill-run-context
    #:branch-hash
    #:request-counter
    #:call-with-request-counter
@@ -168,6 +171,37 @@ SDK flags and the branch/commit fields above."))
 
 (defmethod (setf snapshot-request-run-context) (value (self snapshot-request))
   (setf (slot-value self 'run-context) value))
+
+(defclass request-run-context (run-context:default-flags-run-context
+                               run-context:run-context)
+  ())
+
+(defun fill-run-context (request)
+  "Ensures the SNAPSHOT-REQUEST REQUEST has a run-context, and returns it.
+
+If it doesn't have one, we create it from the rest of the request, and
+the current values of the SDK flags. The CLI calls this before sending
+the request, and the server calls it (with the flags that the SDK sent
+bound) for requests from older SDKs, so that both create the same
+run-context."
+  (or
+   (snapshot-request-run-context request)
+   (setf (snapshot-request-run-context request)
+         (let ((flags:*pull-request* (pull-request request))
+               (flags:*main-branch* (main-branch request))
+               (flags:*repo-url* (repo-url request)))
+           (run-context:run-context-to-dto
+            (make-instance 'request-run-context
+                           :repo-url (repo-url request)
+                           :channel (channel-name request)
+                           :productionp t
+                           :main-branch (or (main-branch request)
+                                            "master")
+                           :repo-clean-p t
+                           :commit-hash (commit request)
+                           :merge-base (merge-base request)
+                           :main-branch-hash (branch-hash request)
+                           :work-branch (work-branch request)))))))
 
 (defmethod work-branch ((self snapshot-request))
   ;; Requests from older SDKs are restored with cl-store, which

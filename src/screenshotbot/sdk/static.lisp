@@ -156,7 +156,8 @@ upload blobs that haven't been uploaded before."
                                                  json-endpoint-p)
   "Schedule a Replay build with the given snapshot.
 
-If JSON-ENDPOINT-P, the request is sent as JSON to
+The request carries the run-context built from the SDK flags. If
+JSON-ENDPOINT-P, the request is sent as JSON to
 /api/replay/schedule-json, which ignores the SDK flags. Otherwise it's
 sent with cl-store to /api/replay/schedule, along with the SDK flags."
   (declare (ignore production)) ;; TODO
@@ -178,6 +179,9 @@ sent with cl-store to /api/replay/schedule, along with the SDK flags."
                                  :branch-hash branch-hash
                                  :merge-base
                                  (git:merge-base repo branch-hash commit))))
+     ;; The JSON endpoint doesn't get the SDK flags, so this is how
+     ;; the server sees them.
+     (replay:fill-run-context request)
      (cond
        (json-endpoint-p
         (request

@@ -38,6 +38,7 @@
   (:local-nicknames (#:a #:alexandria)
                     (#:replay #:screenshotbot/replay/core)
                     (#:git #:screenshotbot/sdk/git)
+                    (#:run-context #:screenshotbot/sdk/run-context)
                     (#:flags :screenshotbot/sdk/flags)))
 (in-package :screenshotbot/sdk/test-static)
 
@@ -176,7 +177,9 @@
                  (lambda (api-context %api &key method ((:content %content)))
                    (declare (ignore api-context method))
                    (setf api %api)
-                   (setf content %content)
+                   (setf content (if (pathnamep %content)
+                                     (cl-store:restore %content)
+                                     %content))
                    nil))
       (&body))))
 
@@ -199,9 +202,36 @@
       (is (equal (list "http://localhost:1234/index.html")
                  (replay::root-urls (replay:snapshot decoded)))))))
 
+(test schedule-snapshot-with-json-endpoint-sends-run-context
+  (with-fixture schedule-snapshot ()
+    (let ((flags:*phabricator-diff-id* "123"))
+      (schedule-snapshot nil snapshot
+                         :channel "foo"
+                         :main-branch "main"
+                         :work-branch "feature"
+                         :pull-request "https://github.com/foo/bar/pull/1"
+                         :json-endpoint-p t))
+    (let* ((decoded (screenshotbot/api/model:decode-json
+                     (util/json-mop:json-mop-to-string content)
+                     'replay:snapshot-request))
+           (run-context (replay:snapshot-request-run-context decoded)))
+      (is (typep run-context 'run-context:run-context-dto))
+      (is (equal "foo" (run-context:channel run-context)))
+      (is (equal "main" (run-context:main-branch run-context)))
+      (is (equal "feature" (run-context:work-branch run-context)))
+      (is (equal "https://github.com/foo/bar/pull/1"
+                 (run-context:pull-request-url run-context)))
+      (is (equal "abcd" (run-context:merge-base run-context)))
+      (is (equal "123" (run-context:phabricator-diff-id run-context))))))
+
 (test schedule-snapshot-with-cl-store-endpoint
   (with-fixture schedule-snapshot ()
     (schedule-snapshot nil snapshot
                        :channel "foo")
     (is (equal "/api/replay/schedule" api))
-    (is (pathnamep content))))
+    (is (typep content 'replay:snapshot-request))
+    (is (equal "foo" (replay:channel-name content)))
+    (is (replay:snapshot-request-sdk-flags content))
+    (let ((run-context (replay:snapshot-request-run-context content)))
+      (is (typep run-context 'run-context:run-context-dto))
+      (is (equal "foo" (run-context:channel run-context))))))
