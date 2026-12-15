@@ -301,6 +301,7 @@ making sure that the doc is giving a good example."
   (let* ((dto (make-instance 'run-context-dto
                              :repo-clean-p nil))
          (decoded (dto:decode-json (dto:encode-json dto) 'run-context-dto)))
+    (is (eql nil (run-context:productionp decoded)))
     (is (eql nil (run-context:repo-clean-p decoded)))
     (is (eql nil (run-context:compare-threshold decoded)))
     (is (eql nil (run-context:pixel-tolerance decoded)))
@@ -308,12 +309,14 @@ making sure that the doc is giving a good example."
 
 (test dto-survives-json-with-values
   (let* ((dto (make-instance 'run-context-dto
+                             :productionp t
                              :repo-clean-p t
                              :compare-threshold 0.5
                              :pixel-tolerance 2
                              :phabricator-diff-id "123"
                              :shard-spec (parse-shard-spec "build-1:0:2")))
          (decoded (dto:decode-json (dto:encode-json dto) 'run-context-dto)))
+    (is (eql t (run-context:productionp decoded)))
     (is (eql t (run-context:repo-clean-p decoded)))
     (is (= 0.5 (run-context:compare-threshold decoded)))
     (is (eql 2 (run-context:pixel-tolerance decoded)))

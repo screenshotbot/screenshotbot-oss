@@ -132,7 +132,7 @@
     (productionp :initarg :productionp
                  :initform nil
                  :reader productionp
-                 :json-type (or null :string)
+                 :json-type :bool
                  :json-key "isTrunk")
     (work-branch :initarg :work-branch
                  :initform nil
