@@ -177,18 +177,15 @@
                  (lambda (api-context %api &key method ((:content %content)))
                    (declare (ignore api-context method))
                    (setf api %api)
-                   (setf content (if (pathnamep %content)
-                                     (cl-store:restore %content)
-                                     %content))
+                   (setf content %content)
                    nil))
       (&body))))
 
-(test schedule-snapshot-with-json-endpoint
+(test schedule-snapshot
   (with-fixture schedule-snapshot ()
     (schedule-snapshot nil snapshot
                        :channel "foo"
-                       :work-branch "main"
-                       :json-endpoint-p t)
+                       :work-branch "main")
     (is (equal "/api/replay/schedule-json" api))
     (is (typep content 'replay:snapshot-request))
     (is (equal "main" (replay:work-branch content)))
@@ -202,15 +199,14 @@
       (is (equal (list "http://localhost:1234/index.html")
                  (replay::root-urls (replay:snapshot decoded)))))))
 
-(test schedule-snapshot-with-json-endpoint-sends-run-context
+(test schedule-snapshot-sends-run-context
   (with-fixture schedule-snapshot ()
     (let ((flags:*phabricator-diff-id* "123"))
       (schedule-snapshot nil snapshot
                          :channel "foo"
                          :main-branch "main"
                          :work-branch "feature"
-                         :pull-request "https://github.com/foo/bar/pull/1"
-                         :json-endpoint-p t))
+                         :pull-request "https://github.com/foo/bar/pull/1"))
     (let* ((decoded (screenshotbot/api/model:decode-json
                      (util/json-mop:json-mop-to-string content)
                      'replay:snapshot-request))
@@ -223,15 +219,3 @@
                  (run-context:pull-request-url run-context)))
       (is (equal "abcd" (run-context:merge-base run-context)))
       (is (equal "123" (run-context:phabricator-diff-id run-context))))))
-
-(test schedule-snapshot-with-cl-store-endpoint
-  (with-fixture schedule-snapshot ()
-    (schedule-snapshot nil snapshot
-                       :channel "foo")
-    (is (equal "/api/replay/schedule" api))
-    (is (typep content 'replay:snapshot-request))
-    (is (equal "foo" (replay:channel-name content)))
-    (is (replay:snapshot-request-sdk-flags content))
-    (let ((run-context (replay:snapshot-request-run-context content)))
-      (is (typep run-context 'run-context:run-context-dto))
-      (is (equal "foo" (run-context:channel run-context))))))

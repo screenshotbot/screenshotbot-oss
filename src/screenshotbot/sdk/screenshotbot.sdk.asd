@@ -96,7 +96,6 @@
   :depends-on (:screenshotbot.sdk/library
                :file-lock
                :util/random-port
-               :cl-store
                :screenshotbot/replay-core)
   :components ((:file "static")))
 
