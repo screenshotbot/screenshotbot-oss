@@ -118,6 +118,7 @@
    (:file "throttler")
    (:file "raft-redirect")
    (:file "server" :depends-on ("analytics" "raft-redirect"))
+   (:file "org-dispatcher")
    (:file "debugging")
    (:module "s3"
     :serial t
@@ -423,6 +424,7 @@
                :cl-mock
                :screenshotbot)
   :components ((:file "test-server")
+               (:file "test-org-dispatcher")
                (:file "test-throttler")
                (:file "test-testing")
                (:module "figma"

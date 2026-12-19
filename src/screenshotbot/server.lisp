@@ -107,8 +107,13 @@
 (defun document-root ()
   (path:catdir *root* #p"static/"))
 
+(defclass org-dispatcher ()
+  ()
+  (:documentation "Dispatch based on /org/.../ prefixes"))
+
 (defclass acceptor (#+lispworks acceptor-with-existing-socket
                     nibble:nibble-acceptor-mixin
+                    org-dispatcher
                     auth:auth-acceptor-mixin
                     api-acceptor-mixin
                     hex:clos-dispatcher
