@@ -57,6 +57,5 @@
       (call-next-method)
     (not-found-error (e)
       (setf (hunchentoot:return-code*) hunchentoot:+http-not-found+)
-      ;; TODO: prettify
-      "404 orgnization not found")))
+      (hunchentoot:abort-request-handler))))
 
