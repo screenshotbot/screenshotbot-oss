@@ -15,7 +15,12 @@
   (:import-from #:auth
                 #:no-access-error)
   (:import-from #:auth/request
-                #:account-from-script-name))
+                #:account-from-script-name)
+  (:import-from #:screenshotbot/model/company
+                #:company
+                #:company-for-slug)
+  (:import-from #:util/store/object-id
+                #:find-by-oid))
 (in-package :screenshotbot/org-dispatcher)
 
 (defgk :org-url)
@@ -37,8 +42,12 @@
     (%split-script-name script-name)))
 
 (defmethod get-company-from-name (org-name)
-  (when (equal "kickie" org-name)
-    (%c:company-with-name "Kickie11")))
+  (or
+    (when (cl-ppcre:scan "^[a-f0-9]{24}$" org-name)
+      (let ((company (find-by-oid org-name)))
+        (when (typep company 'company)
+          company)))
+    (company-for-slug org-name)))
 
 (defmethod account-from-script-name ((request request))
   (multiple-value-bind (script-name org-name)
