@@ -7,10 +7,13 @@
 (defpackage :screenshotbot/org-dispatcher
   (:use #:cl)
   (:import-from #:screenshotbot/server
+                #:no-access-error-page
                 #:request
                 #:org-dispatcher)
   (:import-from #:gk
                 #:defgk)
+  (:import-from #:auth
+                #:no-access-error)
   (:import-from #:auth/request
                 #:account-from-script-name))
 (in-package :screenshotbot/org-dispatcher)
@@ -57,5 +60,13 @@
       (call-next-method)
     (not-found-error (e)
       (setf (hunchentoot:return-code*) hunchentoot:+http-not-found+)
-      (hunchentoot:abort-request-handler))))
+      (hunchentoot:abort-request-handler))
+    (no-access-error (e)
+      ;; This same code is also in %HANDLER-WRAP, but that is "nicer"
+      ;; because it has context of the current user, which can be used
+      ;; to give people ways to switch orgs, or the site admin to
+      ;; escalate permissions. We probably need to add those to this
+      ;; access page in the future.
+      (markup:write-html
+       (no-access-error-page)))))
 

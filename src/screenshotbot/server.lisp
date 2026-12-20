@@ -196,7 +196,7 @@ a no-op when either is nil."
           (funcall impl))
       (no-access-error (e)
         (push-event :no-access-error)
-        (no-access-error-page))
+        (no-access-error-page))      
       (throttled-error (e)
         (declare (ignore e))
         (setf (hunchentoot:return-code*) 429)
