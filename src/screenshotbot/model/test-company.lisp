@@ -32,6 +32,7 @@
                 #:*installation*
                 #:installation-domain)
   (:import-from #:auth/viewer-context
+                #:logged-in-with-company-viewer-context
                 #:normal-viewer-context
                 #:logged-in-viewer-context)
   (:import-from #:core/installation/auth-provider
@@ -231,3 +232,15 @@
         (assert-that
          (cant-view-company-condition-company condition)
          (is-equal-to company))))))
+
+(test logged-in-with-company-viewer-access-checks-its-own-company
+  (with-fixture state ()
+    (let ((vc (make-instance 'logged-in-with-company-viewer-context
+                             :company company
+                             :user user)))
+      (setf (roles:user-role company user) 'roles:standard-member)
+      (is-true
+       (auth:can-viewer-view vc company))
+      (setf (roles:user-role company user) nil)
+      (is-false
+       (auth:can-viewer-view vc company)))))

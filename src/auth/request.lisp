@@ -57,9 +57,15 @@
                 (cond
                   (account-from-script-name
                    ;; TODO: site-admin?
-                   (make-instance 'logged-in-with-company-viewer-context
-                                  :company account-from-script-name
-                                  :user user))
+                   (let ((vc (make-instance 'logged-in-with-company-viewer-context
+                                            :company account-from-script-name
+                                            :user user)))
+                     (cond
+                       ((auth:can-viewer-view vc account-from-script-name)
+                        vc)
+                       (t
+                        (error 'no-access-error :obj account-from-script-name
+                               :user user)))))
                   (sso-company
                    (make-instance 'sso-viewer-context
                                   :company sso-company

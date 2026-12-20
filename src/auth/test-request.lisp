@@ -12,6 +12,7 @@
   (:import-from #:util/testing
                 #:with-fake-request)
   (:import-from #:auth
+                #:no-access-error
                 #:with-sessions)
   (:import-from #:core/installation/installation
                 #:abstract-installation
@@ -94,6 +95,12 @@
 (defmethod account-from-script-name ((request request-with-forced-account))
   :forced-account)
 
+(defmethod auth:can-viewer-view ((vc logged-in-with-company-viewer-context)
+                                 (company (eql :forced-account)))
+  (roles:has-role-p :forced-account
+                    (viewer-context-user vc)
+                    'roles:standard-member))
+
 (test creates-a-logged-in-with-company-viewer-context
   (with-fixture state ()
     (let ( (*installation* (make-instance 'my-installation)))
@@ -101,6 +108,8 @@
                                    :uri "/foo"
                                    :headers-in nil)))
        (setf (auth:session-value :user) :my-user)
+       (setf (roles:user-role :forced-account :my-user)
+             'roles:standard-member)
        (auth:authenticate-request request)
        (assert-that
         (auth:viewer-context request)
@@ -109,3 +118,14 @@
                 (viewer-context-company (auth:viewer-context request))))
        (is (eql :my-user
                 (viewer-context-user (auth:viewer-context request))))))))
+
+
+(test 404s-if-the-user-is-not-part-of-the-org
+  (with-fixture state ()
+    (let ( (*installation* (make-instance 'my-installation)))
+      (let ((request (make-instance 'request-with-forced-account
+                                    :uri "/foo"
+                                    :headers-in nil)))
+        (setf (auth:session-value :user) :my-user)
+        (signals no-access-error
+         (auth:authenticate-request request))))))

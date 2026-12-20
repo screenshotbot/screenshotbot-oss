@@ -411,9 +411,11 @@ not set up for SSO."
 
 (defmethod auth:can-viewer-view ((vc logged-in-with-company-viewer-context)
                                  (company company))
-  (eql
-   (viewer-context-company vc)
-   company))
+  (and
+   (eql
+    (viewer-context-company vc)
+    company)
+   (call-next-method)))
 
 (defgeneric company (obj)
   (:documentation "For a given obj, figure out which company it belongs to"))
