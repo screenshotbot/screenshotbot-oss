@@ -8,8 +8,17 @@
   (:use #:cl)
   (:import-from #:screenshotbot/server
                 #:request
-                #:org-dispatcher))
+                #:org-dispatcher)
+  (:import-from #:gk
+                #:defgk)
+  (:import-from #:auth/request
+                #:account-from-script-name))
 (in-package :screenshotbot/org-dispatcher)
+
+(defgk :org-url)
+
+(define-condition not-found-error (error)
+  ())
 
 (defun %split-script-name (script-name)
   (cond
@@ -24,7 +33,30 @@
   (let ((script-name (call-next-method)))
     (%split-script-name script-name)))
 
+(defmethod get-company-from-name (org-name)
+  (when (equal "kickie" org-name)
+    (%c:company-with-name "Kickie11")))
+
+(defmethod account-from-script-name ((request request))
+  (multiple-value-bind (script-name org-name)
+      (hunchentoot:script-name request)
+    (declare (ignore script-name))
+    (let ((company (get-company-from-name org-name)))
+      (cond
+        ((and org-name (not company))
+         (error 'not-found-error))
+        (company
+         (when (gk:check :org-url company)
+           company))
+        (t
+         nil)))))
+
 (defmethod hunchentoot:acceptor-dispatch-request :around ((self org-dispatcher)
                                                           request)
-  (call-next-method))
+  (handler-case
+      (call-next-method)
+    (not-found-error (e)
+      (setf (hunchentoot:return-code*) hunchentoot:+http-not-found+)
+      ;; TODO: prettify
+      "404 orgnization not found")))
 

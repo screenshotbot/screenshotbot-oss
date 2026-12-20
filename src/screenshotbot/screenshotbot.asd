@@ -118,7 +118,6 @@
    (:file "throttler")
    (:file "raft-redirect")
    (:file "server" :depends-on ("analytics" "raft-redirect"))
-   (:file "org-dispatcher")
    (:file "debugging")
    (:module "s3"
     :serial t
@@ -178,6 +177,7 @@
                  (:file "test-object")
                  (:file "note")
                  (:file "company-graph")))
+   (:file "org-dispatcher")
    (:file "default-oidc-provider")
    (:module "thresholds"
     :components ((:file "dsl")))

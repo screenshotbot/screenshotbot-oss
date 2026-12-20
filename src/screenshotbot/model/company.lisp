@@ -49,6 +49,7 @@
   (:import-from #:auth/login/roles-auth-provider
                 #:get-company-for-auth-provider)
   (:import-from #:auth/viewer-context
+                #:logged-in-with-company-viewer-context
                 #:viewer-context-company
                 #:sso-viewer-context
                 #:normal-viewer-context
@@ -407,6 +408,12 @@ not set up for SSO."
        (unless res
          (signal 'cant-view-company-condition :company company))
        res))))
+
+(defmethod auth:can-viewer-view ((vc logged-in-with-company-viewer-context)
+                                 (company company))
+  (eql
+   (viewer-context-company vc)
+   company))
 
 (defgeneric company (obj)
   (:documentation "For a given obj, figure out which company it belongs to"))

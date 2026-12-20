@@ -12,6 +12,7 @@
   (:import-from #:core/installation/auth
                 #:company-for-request)
   (:import-from #:auth/viewer-context
+                #:logged-in-with-company-viewer-context
                 #:sso-viewer-context)
   (:local-nicknames (#:viewer-context #:auth/viewer-context)))
 (in-package :auth/request)
@@ -42,12 +43,23 @@
     (authenticate-request request)
     (call-next-method)))
 
+(defgeneric account-from-script-name (request)
+  (:documentation "If the URL forces a specific account, return it here.")
+  (:method (request)
+    nil))
+
 (defmethod auth:authenticate-request ((request authenticated-request))
   (unless (auth:request-user request) ;; Might happen in tests
     (alexandria:when-let ((user (auth:session-value :user)))
-      (let ((sso-company (auth:session-value :sso-company)))
+      (let ((sso-company (auth:session-value :sso-company))
+            (account-from-script-name (account-from-script-name request)))
         (let ((vc
                 (cond
+                  (account-from-script-name
+                   ;; TODO: site-admin?
+                   (make-instance 'logged-in-with-company-viewer-context
+                                  :company account-from-script-name
+                                  :user user))
                   (sso-company
                    (make-instance 'sso-viewer-context
                                   :company sso-company

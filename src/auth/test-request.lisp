@@ -22,8 +22,13 @@
                 #:has-typep
                 #:assert-that)
   (:import-from #:auth/viewer-context
+                #:viewer-context-user
+                #:viewer-context-company
+                #:logged-in-with-company-viewer-context
                 #:sso-viewer-context
-                #:normal-viewer-context))
+                #:normal-viewer-context)
+  (:import-from #:auth/request
+                #:account-from-script-name))
 (in-package :auth/test-request)
 
 (util/fiveam:def-suite)
@@ -82,3 +87,25 @@
          (has-typep 'sso-viewer-context))
         (is (eql 'my-comp
                  (auth:request-account request)))))))
+
+(defclass request-with-forced-account (auth:authenticated-request)
+  ())
+
+(defmethod account-from-script-name ((request request-with-forced-account))
+  :forced-account)
+
+(test creates-a-logged-in-with-company-viewer-context
+  (with-fixture state ()
+    (let ( (*installation* (make-instance 'my-installation)))
+     (let ((request (make-instance 'request-with-forced-account
+                                   :uri "/foo"
+                                   :headers-in nil)))
+       (setf (auth:session-value :user) :my-user)
+       (auth:authenticate-request request)
+       (assert-that
+        (auth:viewer-context request)
+        (has-typep 'logged-in-with-company-viewer-context))
+       (is (eql :forced-account
+                (viewer-context-company (auth:viewer-context request))))
+       (is (eql :my-user
+                (viewer-context-user (auth:viewer-context request))))))))

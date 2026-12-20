@@ -31,6 +31,14 @@ super-admin priviledges by default."))
   ((user :initarg :user
          :reader viewer-context-user)))
 
+(defclass logged-in-with-company-viewer-context (logged-in-viewer-context)
+  ((company :initarg :company
+            :reader viewer-context-company))
+  (:documentation "The company is forced to a specific company, for instance if the URL
+or domain points to this company. In this VC, the user cannot see
+objects of other companies even if they are member of that other
+company."))
+
 (defclass api-viewer-context (logged-in-viewer-context)
   ((api-key :initarg :api-key
             :reader viewer-context-api-key)))
