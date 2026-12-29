@@ -372,6 +372,7 @@
 
 
 (defun screenshotbot/server:no-access-error-page ()
+  (setf (hunchentoot:return-code*) hunchentoot:+http-forbidden+)
   <dashboard-template>
     <div class= "main-content">
       <div class= "card-page-container mt-3 mx-auto">
