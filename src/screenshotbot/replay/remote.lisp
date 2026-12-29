@@ -231,6 +231,7 @@
              (run (find-by-oid oid)))
         (check-type run (or local-run
                             remote-run))
+        (auth:can-view! run)
         (make-instance 'local-run-log-resource
                         :local-run run)))))
 
