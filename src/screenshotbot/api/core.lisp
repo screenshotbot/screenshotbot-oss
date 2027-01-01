@@ -216,9 +216,13 @@ function fn for the purpose of tests."
                           (type :v1)
                           (use-yason nil)
                           (wrap-success t)
+                          (ci nil)
                           (listp nil))
                   params &body body)
-  (declare (ignore type))
+  (declare (ignore type
+                   ci))
+  "CI is for api endpoints that are typically invoked during the CI
+pipeline. (The permission model will be a bit different.)"
   (let* ((param-names (loop for param in params
                             if (symbolp param)
                               collect param
