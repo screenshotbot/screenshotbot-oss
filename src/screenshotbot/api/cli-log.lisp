@@ -10,7 +10,7 @@
                 #:defapi))
 (in-package :screenshotbot/api/cli-log)
 
-(defapi (nil :uri "/api/cli-log" :method :post) ()
+(defapi (nil :uri "/api/cli-log" :method :post :ci t) ()
   (log:info "CLI logs (session: ~a): ~a"
             (hunchentoot:header-in* :x-cli-session-id)
             (hunchentoot:raw-post-data :force-text t))

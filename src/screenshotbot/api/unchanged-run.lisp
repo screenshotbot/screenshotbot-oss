@@ -36,7 +36,7 @@
                  :other-commit (unchanged-run-other-commit ret)))
 
 (defapi (%post-unchanged-run :uri "/api/unchanged-run" :method :post
-         :use-yason t) ()
+         :use-yason t :ci t) ()
   (assert (current-company))
   (let ((input (parse-body 'dto:unchanged-run)))
     (log:debug "Unchanged run: ~a to ~a"

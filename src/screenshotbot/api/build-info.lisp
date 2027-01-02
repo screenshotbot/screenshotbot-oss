@@ -35,7 +35,7 @@
       (to-dto build-info))))
 
 (defapi (%post-build-info :uri "/api/build-info" :method :put
-                          :use-yason t) ()
+                          :use-yason t :ci t) ()
   (let ((input (%parse-build-info-body)))
     (let ((build-info (find-or-create-build-info
                        (auth:current-company)

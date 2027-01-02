@@ -36,7 +36,7 @@
                  :commit (failed-run-commit ret)))
 
 (defapi (%put-failed-run :uri "/api/failed-run" :method :put
-         :use-yason t) ()
+         :use-yason t :ci t) ()
   (assert (current-company))
   (let ((input (parse-body 'dto:failed-run)))
     (let ((ret

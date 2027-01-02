@@ -40,7 +40,7 @@
                 (make-string-input-stream data)
                 :format :text)))
 
-(defapi (update-commit-graph :uri "/api/commit-graph" :method :post) (repo-url graph-json format
+(defapi (update-commit-graph :uri "/api/commit-graph" :method :post :ci t) (repo-url graph-json format
                                                                                refs)
   ;; do nothing with this for the moment
   (cond
@@ -101,7 +101,7 @@ commits are the useful ones."
           for i below limit
           collect (cons name sha))))
 
-(defapi (get-refs :uri "/api/commit-graph/refs" :method :get :wrap-success nil) (repo-url)
+(defapi (get-refs :uri "/api/commit-graph/refs" :method :get :wrap-success nil :ci t) (repo-url)
   (let ((commit-graph (find-or-create-commit-graph (current-company) repo-url)))
     (or
      (loop for (name . sha) in (recent-refs commit-graph)
@@ -119,7 +119,7 @@ commits are the useful ones."
           do (commit-graph-set-ref commit-graph (dto:git-ref-name ref)
                                    (dto:git-ref-sha ref)))))
 
-(defapi (%check-shas :uri "/api/commit-graph/check-wants" :wrap-success nil) (repo-url shas)
+(defapi (%check-shas :uri "/api/commit-graph/check-wants" :wrap-success nil :ci t) (repo-url shas)
   "Given a set of SHAs, return a list of all SHAs that are not available
 in the repo. The `want` is a reference to the git-upload-pack API."
   (let* ((commit-graph (find-or-create-commit-graph (current-company) repo-url))

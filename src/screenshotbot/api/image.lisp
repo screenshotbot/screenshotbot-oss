@@ -97,7 +97,7 @@
                    :id (oid image)
                    :upload-url upload-url)))
 
-(defapi (prepare-upload-api :uri "/api/screenshot") (hash content-type hash-list)
+(defapi (prepare-upload-api :uri "/api/screenshot" :ci t) (hash content-type hash-list)
   (cond
     (hash
      (prepare-single-upload hash nil))

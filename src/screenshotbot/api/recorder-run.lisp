@@ -151,7 +151,7 @@
                                                  (:github-repo nil ,#'nil-if-empty)))))
 
 
-(defapi (nil :uri "/api/run" :method :post) (channel screenshot-records
+(defapi (nil :uri "/api/run" :method :post :ci t) (channel screenshot-records
                                                      commit ;; also in *run-meta-fields*
                                                      (create-github-issue :parameter-type 'js-boolean)
                                                      (is-trunk :parameter-type 'js-boolean)
@@ -223,7 +223,7 @@
                  :pull-request (pull-request-url run)
                  :directory (recorder-run-directory run)))
 
-(defapi (api-run-put :uri "/api/run" :method :put :use-yason t) ()
+(defapi (api-run-put :uri "/api/run" :method :put :use-yason t :ci t) ()
   (let ((body (hunchentoot:raw-post-data :force-text t)))
     (let ((dto (json-mop:json-to-clos body 'dto:run)))
       (destructuring-bind (resp run channel)

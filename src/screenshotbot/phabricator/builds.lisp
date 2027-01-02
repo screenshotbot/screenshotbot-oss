@@ -128,7 +128,7 @@ the status, and the details")
                       :diff diff
                       :company company)))))
 
-(defapi (%update-build :uri "/phabricator/update-build" :method :post)
+(defapi (%update-build :uri "/phabricator/update-build" :method :post :ci t)
         ((diff :parameter-type 'integer) (revision :parameter-type 'integer) target-phid
          build-phid)
   (assert diff)

@@ -34,7 +34,7 @@
                  :commit (finalized-commit-hash self)))
 
 (defapi (%post-finalized-commit :uri "/api/finalized-commit" :method :post
-                                :use-yason t) ()
+                                :use-yason t :ci t) ()
   (assert (current-company))
   (let ((input (%parse-body)))
     (unless (dto:finalized-commit-hash input)
